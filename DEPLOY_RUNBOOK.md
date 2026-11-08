@@ -92,7 +92,9 @@ new in the app dir before running the tar.
 > archief naar `/root` op de systeemschijf `/` (58 GB vrij); bij de
 > 0.39.4-uitrol stond het archief na 5 minuten op 8,8 GB en is het gestopt.
 > Een volle `/` legt Docker en Redis plat (zie de gotcha "volle schijf leest
-> als Redis-fout"). De build hindert `metingen/` niet: Compose v5 bouwt via
+> als Redis-fout"). Op 08-11-2026 is de map verhuisd naar `/data/metingen`
+> (zelfde bestandssysteem, dus een hernoeming); de uitsluiting blijft staan als
+> vangnet. Zet meetuitvoer nooit meer in de app-map. De build hindert `metingen/` niet: Compose v5 bouwt via
 > BuildKit, dat uit de context alleen de COPY-paden overzet.
 > Stop een vastgelopen tar niet met `pkill -f` over ssh: het patroon raakt
 > ook de eigen ssh-shell (exit 255), zodat een opruimstap in dezelfde
