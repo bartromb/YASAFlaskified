@@ -1,3 +1,14 @@
+# v0.39.5 — 2026-11-08 — pin psgscoring 0.39.0: de DOMINO-lezer in de bibliotheek, scoring ongewijzigd
+
+**Pin `psgscoring[ml]==0.39.0`.** Wat verandert er op een verslag: niets. 0.39.0 voegt
+`psgscoring.compare.domino_reader` toe (de analyse-export van SOMNOmedics DOMINO naar het event-
+en hypnogramschema van psgscoring) en het scorekaartscript `scripts/compare_domino.py`; aan de
+detectie, de profielen en de indices is niets gewijzigd — golden-uitvoer byte-identiek in de
+psgscoring-CI. De app roept de lezer nog nergens aan; de pin brengt de bibliotheek binnen
+waarmee een latere stap "humane scoring toevoegen" aan een upload gebouwd kan worden (niet
+geautoriseerd, niet gebouwd). Geen app-codewijziging. Suite groen tegen de 0.39.0-wheel.
+Rollback: image 0.39.4 (pin 0.38.0).
+
 # v0.39.4 — 2026-11-07 — het overzicht per 50 en zonder alle resultaten in te lezen
 
 **Probleem.** `/dashboard` werd traag naarmate er studies bijkwamen. Bij elke weergave werd voor
