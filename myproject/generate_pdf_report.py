@@ -1021,14 +1021,11 @@ def _clinical_flags(rsum, pneumo, ss, asum, lang="nl", warnings=None,
     # haalde de voorpagina niet, terwijl T90 dat wel deed. Zelfde poort als
     # de tabelreferentie: bij centraal-dominante studies geldt de
     # OSA-afgeleide norm niet (v0.16.5).
-    try:
-        _vb = (rsum or {}).get("ventilatory_burden")
-        if (_vb is not None and float(_vb) > 25
-                and not _is_central_dominant(rsum)):
-            flags.append(t("pdf_flag_vent_burden", lang).format(
-                vb=f"{float(_vb):.1f}"))
-    except Exception:
-        pass
+    # v0.40.0: het aandachtspunt "ventilatoire last boven 25 %" is weg. Die
+    # grens hoort bij het algoritme van Parekh e.a. (AJRCCM 2023); de
+    # berekening van psgscoring is een andere en de grens is daarvoor niet
+    # aangetoond (psgscoring/docs/voorbij_de_ahi_20261129.md). De waarde
+    # blijft in de tabel staan, zonder referentie.
     try:
         ai = asum.get("arousal_index")
         if ai is not None and float(ai) >= 25:
@@ -1235,6 +1232,82 @@ def _hdr(title,color=None):
         ("TOPPADDING",(0,0),(-1,-1),4),("BOTTOMPADDING",(0,0),(-1,-1),4),
         ("LEFTPADDING",(0,0),(-1,-1),8)]))
     return t
+
+def _beyond_ahi_flowables(pneumo, lang, styles):
+    """Sectie 'Endotype-aanwijzingen' + arousal burden (psgscoring 0.40.0).
+
+    Een tabel met vier rijen en geen figuur: de endotypes zijn vier assen
+    waarvan er één (de arousaldrempel, score van Edwards) een gevalideerde
+    schaal heeft. Geeft een lege lijst als de blokken ontbreken.
+    """
+    clues = (pneumo or {}).get("endotype_clues") or {}
+    ab = ((pneumo or {}).get("arousal_burden") or {}).get("arousal_burden_pct")
+    lat = clues.get("low_arousal_threshold")
+    heeft_clues = isinstance(lat, dict) and "score" in lat
+    heeft_ab = isinstance(ab, (int, float)) and not isinstance(ab, bool)
+    if not heeft_clues and not heeft_ab:
+        return []
+
+    def n(v, eenheid="", dec=0):
+        if v is None:
+            return "–"
+        if isinstance(v, bool):
+            return t("pdf_endo_yes" if v else "pdf_endo_no", lang)
+        return f"{float(v):.{dec}f}{eenheid}"
+
+    out = [_hdr(t("pdf_endo_title", lang)), Spacer(1, 0.1 * cm)]
+    if heeft_clues:
+        col = clues.get("collapsibility") or {}
+        mus = clues.get("muscle_responsiveness") or {}
+        lg = clues.get("high_loop_gain") or {}
+        if lat.get("score") is None:
+            lat_txt = t("pdf_endo_lat_none", lang).format(
+                reden=lat.get("reason") or "–")
+        else:
+            inp = lat.get("inputs") or {}
+            lat_txt = t("pdf_endo_f_lat", lang).format(
+                s=lat["score"],
+                oordeel=t("pdf_endo_lat_yes" if lat.get("flag")
+                          else "pdf_endo_lat_no", lang),
+                ahi=n(inp.get("ahi"), dec=1), nadir=n(inp.get("nadir_spo2")),
+                fh=n(inp.get("hypopnea_fraction_pct")))
+            if lat.get("caveat"):
+                lat_txt += f" — {lat['caveat']}"
+        cel = str      # _tbl zet elke cel zelf in een Paragraph
+        rows = [
+            [cel(t("pdf_endo_collaps", lang)),
+             cel(t("pdf_endo_f_collaps", lang).format(
+                 af=n(col.get("apnea_fraction_pct"), " %"),
+                 oaf=n(col.get("obstructive_apnea_fraction_pct"), " %"),
+                 posa=n(col.get("positional_osa"))))],
+            [cel(t("pdf_endo_muscle", lang)),
+             cel(t("pdf_endo_f_muscle", lang).format(
+                 r=n(mus.get("rem_nrem_ahi_ratio"), dec=2)))],
+            [cel(t("pdf_endo_lg", lang)),
+             cel(t("pdf_endo_f_lg", lang).format(
+                 cm=n(lg.get("central_mixed_fraction_pct"), " %"),
+                 csr=n(lg.get("csr_minutes")),
+                 r=n(lg.get("nrem_rem_ahi_ratio"), dec=2)))],
+            [cel(t("pdf_endo_lat", lang)), cel(lat_txt)],
+        ]
+        out.append(_tbl([t("pdf_endo_col_trait", lang),
+                         t("pdf_endo_col_finding", lang)], rows, [5, 12]))
+        out.append(Spacer(1, 0.1 * cm))
+        dur = clues.get("event_duration") or {}
+        if (dur.get("all") or {}).get("n"):
+            out.append(Paragraph(t("pdf_endo_duration", lang).format(
+                a=n((dur.get("all") or {}).get("median_s")),
+                ap=n((dur.get("apnea") or {}).get("median_s")),
+                h=n((dur.get("hypopnea") or {}).get("median_s"))),
+                styles["SM"]))
+    if heeft_ab:
+        out.append(Paragraph(t("pdf_arousal_burden", lang).format(v=n(ab, dec=1)),
+                             styles["SM"]))
+    if heeft_clues:
+        out.append(Paragraph(f"<i>{t('pdf_endo_note', lang)}</i>", styles["SM"]))
+    out.append(Spacer(1, 0.12 * cm))
+    return out
+
 
 def _tbl(headers,rows,widths=None,stripe=True):
     if not rows: rows=[["—"]*len(headers)]
@@ -3692,6 +3765,20 @@ def generate_pdf_report(results:dict, output_path:str,
         _hrs_row = ([[t("pdf_hr_surge", lang), f"{_hrs_val} bpm", ""]]
                     if isinstance(_hrs_val, (int, float))
                     and not isinstance(_hrs_val, bool) else [])
+        # v0.40.0 (psgscoring 0.40.0): delta-HR volgens Azarbarzin en de
+        # hypoxic burden uit de oximetrie alleen. Zelfde regel als de
+        # hartslagstijging: alleen een getal is een rij.
+        def _getal(v):
+            return isinstance(v, (int, float)) and not isinstance(v, bool)
+        _dhr_val = ((pneumo.get("heart_rate") or {}).get("summary") or {}
+                    ).get("event_delta_hr_bpm")
+        _dhr_row = ([[t("pdf_delta_hr", lang), f"{_dhr_val} bpm", ""]]
+                    if _getal(_dhr_val) else [])
+        _hbox_val = (((pneumo.get("hypoxic_burden_variants") or {})
+                      .get("oximetry") or {}).get("hypoxic_burden"))
+        _hbox_row = ([[t("pdf_hb_oximetry", lang),
+                       str(_hbox_val) + " %·min" + _UH, ""]]
+                     if _getal(_hbox_val) else [])
         story.append(_tbl([t("pdf_param",lang),t("pdf_value",lang),"Ref"],[
             [t('pdf_mean_spo2', lang),  f"{ss.get('mean_spo2', ss.get('avg_spo2','—'))} %", "≥ 95%"],
             [t('pdf_baseline_spo2', lang),    f"{ss.get('baseline_spo2','—')} %",  ""],
@@ -3722,13 +3809,18 @@ def generate_pdf_report(results:dict, output_path:str,
             [t("pdf_ventilatory_burden", lang),
              (f"{rsum.get('ventilatory_burden')} %"
               if rsum.get('ventilatory_burden') is not None else "—"),
-             # v0.16.5: hide the ≤25% reference for central-dominant (CSAS) studies —
-             # the VB norm is OBSTRUCTIVE-OSA-derived and not calibrated for central apnea.
-             ("" if _is_central_dominant(rsum) else "≤ 25%")],
+             # v0.40.0: geen referentie. "≤ 25 %" geldt voor het algoritme van
+             # Parekh e.a., niet aantoonbaar voor de berekening van psgscoring.
+             ""],
+            *_hbox_row,
             *_hrs_row,
+            *_dhr_row,
         ],[8,4.5,4.5]))
         if _hrs_row:
             story.append(Paragraph(f"<i>{t('pdf_hr_surge_note', lang)}</i>",
+                                   styles["SM"])); sp(0.1)
+        if _dhr_row:
+            story.append(Paragraph(f"<i>{t('pdf_delta_hr_note', lang)}</i>",
                                    styles["SM"])); sp(0.1)
         # Een leeg burden-veld is een uitspraak (plafond of onbruikbare
         # basislijn), geen vergeten cel — maar "—" zonder reden leest als het
@@ -3767,6 +3859,15 @@ def generate_pdf_report(results:dict, output_path:str,
             draw_spo2_bands(story, spo2_summary=ss, tib_min=tib_min, t=_t_add)
         except Exception:
             pass
+
+    # ── Endotype-aanwijzingen en arousal burden (psgscoring 0.40.0) ──
+    # Alleen als de bibliotheek de blokken levert; oudere resultaten kennen
+    # ze niet. Een rapportsectie mag de PDF nooit laten mislukken.
+    try:
+        for _fl in _beyond_ahi_flowables(pneumo, lang, styles):
+            story.append(_fl)
+    except Exception:
+        logger.warning("endotype-sectie overgeslagen", exc_info=True)
 
     # ── 10. PLM ────────────────────────────────────────────────
     plm=pneumo.get("plm",{}); ps=plm.get("summary",{})

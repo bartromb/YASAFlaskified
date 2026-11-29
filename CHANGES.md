@@ -1,3 +1,39 @@
+# v0.40.0 — 2026-11-29 — pin psgscoring 0.40.0: rapportmaten voorbij de AHI in verslag en resultatenpagina; het hypoxic-burden-getal volgt de gepubliceerde definitie
+
+**Pin `psgscoring[ml]==0.40.0`.** Achtergrond, keuzes en bronnen:
+`psgscoring/docs/voorbij_de_ahi_20261129.md`.
+
+**Wat verandert er op een verslag.**
+- **Hypoxic burden: ander getal.** psgscoring rapporteert op de klinische profielen nu de
+  gepubliceerde definitie (Azarbarzin e.a., Eur Heart J 2019) in plaats van de eigen methode.
+  Het getal daalt op de meeste nachten, vaak rond de helft (11 MESA-nachten: 9 lager,
+  bijvoorbeeld 69 → 22). De rij heet nu "Hypoxic burden" zonder methode tussen haakjes en
+  krijgt de referentie "< 20", die de code al alleen bij deze definitie toonde. Verslagen van
+  vóór deze versie dragen het oude getal met "(percentile)"; de twee zijn niet vergelijkbaar.
+- **Ventilatory burden: geen referentie en geen aandachtspunt meer.** "≤ 25 %" hoort bij het
+  algoritme van Parekh e.a. (AJRCCM 2023); de berekening van psgscoring is een andere en de
+  grens is daarvoor niet aangetoond. De waarde blijft staan. Het aandachtspunt "Verhoogde
+  ventilatoire last" op de voorpagina vervalt.
+- **Nieuwe rijen in de SpO2-tabel** (alleen met een getal): hypoxic burden uit de oximetrie
+  alleen (≥ 2 %), en de pulsrespons per event (delta-HR, Azarbarzin e.a. 2021) naast de
+  hartslagstijging.
+- **Nieuwe sectie "Endotype-aanwijzingen"**: vier rijen (collapsibiliteit, spierrespons, loop
+  gain, arousaldrempel), de mediane eventduur, de arousal burden en een voetnoot. Alleen de
+  arousaldrempel heeft een gevalideerde score (Edwards e.a. 2014); de rest is beschrijvend en
+  de sectie noemt dat. Een tabel en geen figuur: maar één van de vier assen heeft een schaal.
+- **Resultatenpagina**: delta-HR, arousal burden en de Edwards-score als rijen; "(≤ 25%)" weg.
+
+Resultaten van vóór psgscoring 0.40.0 kennen de nieuwe velden niet: dan staat er niets en faalt
+er niets. Vertalingen (FR/DE/EN) van de nieuwe teksten zijn niet door een moedertaalspreker
+nagelezen; de reden bij een ontbrekende Edwards-score komt in het Nederlands uit de bibliotheek.
+
+Niet in deze versie: de ernstfiguur AHI × hypoxic burden (wacht op een referentiepopulatie die
+met dezelfde definitie berekend is).
+
+Tests: `myproject/tests/test_beyond_ahi_delivery.py` (8, PDF echt gerenderd);
+`test_pdf_review_fixes_20260907.py` aangepast (ventilatoire last is geen aandachtspunt meer).
+Rollback: image 0.39.5 (pin 0.39.0).
+
 # v0.39.5 — 2026-11-08 — pin psgscoring 0.39.0: de DOMINO-lezer in de bibliotheek, scoring ongewijzigd
 
 **Pin `psgscoring[ml]==0.39.0`.** Wat verandert er op een verslag: niets. 0.39.0 voegt

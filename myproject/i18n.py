@@ -2045,6 +2045,127 @@ _PDF_PHENO_VB = {
 }
 TRANSLATIONS.update(_PDF_PHENO_VB)
 
+# v0.40.0: rapportmaten voorbij de AHI (psgscoring 0.40.0). De endotypes zijn
+# fysiologische eigenschappen die een PSG niet rechtstreeks meet; het verslag
+# noemt ze daarom "aanwijzingen". Alleen de score van Edwards is tegen een
+# fysiologische meting gevalideerd. Vertalingen niet door een moedertaalspreker
+# nagelezen.
+_PDF_BEYOND_AHI = {
+    "pdf_endo_title": {"nl": "Endotype-aanwijzingen", "fr": "Indices d'endotype",
+                       "en": "Endotype clues", "de": "Endotyp-Hinweise"},
+    "pdf_endo_col_trait": {"nl": "Endotype", "fr": "Endotype", "en": "Endotype",
+                           "de": "Endotyp"},
+    "pdf_endo_col_finding": {"nl": "Aanwijzing uit deze PSG",
+                             "fr": "Indice dans cette PSG",
+                             "en": "Clue in this PSG",
+                             "de": "Hinweis in dieser PSG"},
+    "pdf_endo_collaps": {"nl": "Anatomische collapsibiliteit",
+                         "fr": "Collapsibilité anatomique",
+                         "en": "Anatomical collapsibility",
+                         "de": "Anatomische Kollapsibilität"},
+    "pdf_endo_muscle": {"nl": "Spierrespons bovenste luchtweg",
+                        "fr": "Réponse musculaire des voies aériennes supérieures",
+                        "en": "Upper-airway muscle responsiveness",
+                        "de": "Muskelantwort der oberen Atemwege"},
+    "pdf_endo_lg": {"nl": "Loop gain (ademhalingsregulatie)",
+                    "fr": "Loop gain (contrôle ventilatoire)",
+                    "en": "Loop gain (ventilatory control)",
+                    "de": "Loop Gain (Atemregulation)"},
+    "pdf_endo_lat": {"nl": "Arousaldrempel", "fr": "Seuil d'éveil",
+                     "en": "Arousal threshold", "de": "Arousalschwelle"},
+    "pdf_endo_f_collaps": {
+        "nl": "apneufractie {af}, obstructieve apneus {oaf}, positioneel OSA: {posa}",
+        "fr": "fraction d'apnées {af}, apnées obstructives {oaf}, SAOS positionnel : {posa}",
+        "en": "apnoea fraction {af}, obstructive apnoeas {oaf}, positional OSA: {posa}",
+        "de": "Apnoe-Anteil {af}, obstruktive Apnoen {oaf}, lageabhängige OSA: {posa}"},
+    "pdf_endo_f_muscle": {
+        "nl": "REM-AHI / NREM-AHI {r}",
+        "fr": "IAH REM / IAH NREM {r}",
+        "en": "REM AHI / NREM AHI {r}",
+        "de": "REM-AHI / NREM-AHI {r}"},
+    "pdf_endo_f_lg": {
+        "nl": "centrale en gemengde events {cm}, periodiciteit (Cheyne-Stokes-detector) {csr} min, NREM-AHI / REM-AHI {r}",
+        "fr": "événements centraux et mixtes {cm}, périodicité (détecteur de Cheyne-Stokes) {csr} min, IAH NREM / IAH REM {r}",
+        "en": "central and mixed events {cm}, periodicity (Cheyne-Stokes detector) {csr} min, NREM AHI / REM AHI {r}",
+        "de": "zentrale und gemischte Ereignisse {cm}, Periodizität (Cheyne-Stokes-Detektor) {csr} min, NREM-AHI / REM-AHI {r}"},
+    "pdf_endo_f_lat": {
+        "nl": "Edwards-score {s}/3 ({oordeel}): AHI {ahi}/u, laagste SpO2 {nadir} %, hypopneufractie {fh} %",
+        "fr": "Score d'Edwards {s}/3 ({oordeel}) : IAH {ahi}/h, SpO2 minimale {nadir} %, fraction d'hypopnées {fh} %",
+        "en": "Edwards score {s}/3 ({oordeel}): AHI {ahi}/h, nadir SpO2 {nadir} %, hypopnoea fraction {fh} %",
+        "de": "Edwards-Score {s}/3 ({oordeel}): AHI {ahi}/h, minimale SpO2 {nadir} %, Hypopnoe-Anteil {fh} %"},
+    "pdf_endo_lat_yes": {"nl": "lage arousaldrempel waarschijnlijk",
+                         "fr": "seuil d'éveil bas probable",
+                         "en": "low arousal threshold likely",
+                         "de": "niedrige Arousalschwelle wahrscheinlich"},
+    "pdf_endo_lat_no": {"nl": "geen aanwijzing voor een lage arousaldrempel",
+                        "fr": "pas d'indice de seuil d'éveil bas",
+                        "en": "no indication of a low arousal threshold",
+                        "de": "kein Hinweis auf niedrige Arousalschwelle"},
+    "pdf_endo_lat_none": {"nl": "Edwards-score niet te bepalen ({reden})",
+                          "fr": "Score d'Edwards non déterminable ({reden})",
+                          "en": "Edwards score not available ({reden})",
+                          "de": "Edwards-Score nicht bestimmbar ({reden})"},
+    "pdf_endo_duration": {
+        "nl": "Eventduur (mediaan): alle events {a} s, apneus {ap} s, hypopneeën {h} s.",
+        "fr": "Durée des événements (médiane) : tous {a} s, apnées {ap} s, hypopnées {h} s.",
+        "en": "Event duration (median): all events {a} s, apnoeas {ap} s, hypopnoeas {h} s.",
+        "de": "Ereignisdauer (Median): alle {a} s, Apnoen {ap} s, Hypopnoen {h} s."},
+    "pdf_endo_note": {
+        "nl": ("Aanwijzingen uit de standaard-PSG, geen biomarkers: de endotypes zijn "
+               "fysiologische eigenschappen die een PSG niet rechtstreeks meet. Alleen de "
+               "score voor een lage arousaldrempel (Edwards e.a., AJRCCM 2014) is tegen een "
+               "fysiologische meting gevalideerd, op manueel gescoorde studies; de andere "
+               "rijen zijn beschrijvend. De Cheyne-Stokes-detector meet periodiciteit en "
+               "slaat ook aan op regelmatig terugkerende obstructieve events."),
+        "fr": ("Indices tirés de la PSG standard, pas des biomarqueurs : les endotypes sont "
+               "des propriétés physiologiques que la PSG ne mesure pas directement. Seul le "
+               "score de seuil d'éveil bas (Edwards et al., AJRCCM 2014) a été validé contre "
+               "une mesure physiologique, sur des études scorées manuellement ; les autres "
+               "lignes sont descriptives. Le détecteur de Cheyne-Stokes mesure la périodicité "
+               "et réagit aussi à des événements obstructifs réguliers."),
+        "en": ("Clues from the standard PSG, not biomarkers: endotypes are physiological "
+               "traits a PSG does not measure directly. Only the low-arousal-threshold score "
+               "(Edwards et al., AJRCCM 2014) was validated against a physiological "
+               "measurement, on manually scored studies; the other rows are descriptive. The "
+               "Cheyne-Stokes detector measures periodicity and also responds to regularly "
+               "recurring obstructive events."),
+        "de": ("Hinweise aus der Standard-PSG, keine Biomarker: Endotypen sind physiologische "
+               "Eigenschaften, die eine PSG nicht direkt misst. Nur der Score für eine niedrige "
+               "Arousalschwelle (Edwards et al., AJRCCM 2014) wurde gegen eine physiologische "
+               "Messung validiert, an manuell ausgewerteten Studien; die anderen Zeilen sind "
+               "beschreibend. Der Cheyne-Stokes-Detektor misst Periodizität und spricht auch "
+               "auf regelmäßig wiederkehrende obstruktive Ereignisse an.")},
+    "pdf_arousal_burden": {
+        "nl": "Arousal burden: {v} % van de slaaptijd (cumulatieve arousalduur; Shahrbabaki e.a., Eur Heart J 2021). Steunt op de eindtijden van de automatisch gescoorde arousals; geen referentiewaarde.",
+        "fr": "Arousal burden : {v} % du temps de sommeil (durée cumulée des micro-éveils ; Shahrbabaki et al., Eur Heart J 2021). Dépend des fins des micro-éveils scorés automatiquement ; pas de valeur de référence.",
+        "en": "Arousal burden: {v} % of sleep time (cumulative arousal duration; Shahrbabaki et al., Eur Heart J 2021). Relies on the end times of automatically scored arousals; no reference value.",
+        "de": "Arousal burden: {v} % der Schlafzeit (kumulative Arousaldauer; Shahrbabaki et al., Eur Heart J 2021). Hängt von den Endzeiten der automatisch erkannten Arousals ab; kein Referenzwert."},
+    "pdf_delta_hr": {"nl": "Pulsrespons per event (delta-HR)",
+                     "fr": "Réponse du pouls par événement (delta-HR)",
+                     "en": "Pulse-rate response per event (delta-HR)",
+                     "de": "Pulsantwort pro Ereignis (Delta-HR)"},
+    "pdf_delta_hr_note": {
+        "nl": ("Delta-HR: hoogste puls na het event (patiënt-eigen venster) min laagste puls "
+               "tijdens het event, gemiddeld over de events (Azarbarzin e.a., AJRCCM 2021). "
+               "Het venster is een reconstructie; geen referentiewaarde."),
+        "fr": ("Delta-HR : pouls maximal après l'événement (fenêtre propre au patient) moins "
+               "pouls minimal pendant l'événement, moyenné (Azarbarzin et al., AJRCCM 2021). "
+               "La fenêtre est une reconstruction ; pas de valeur de référence."),
+        "en": ("Delta-HR: maximum pulse rate after the event (subject-specific window) minus "
+               "minimum pulse rate during the event, averaged (Azarbarzin et al., AJRCCM 2021). "
+               "The window is a reconstruction; no reference value."),
+        "de": ("Delta-HR: maximaler Puls nach dem Ereignis (patienteneigenes Fenster) minus "
+               "minimaler Puls während des Ereignisses, gemittelt (Azarbarzin et al., AJRCCM "
+               "2021). Das Fenster ist eine Rekonstruktion; kein Referenzwert.")},
+    "pdf_hb_oximetry": {"nl": "Hypoxic burden, oximetrie alleen (≥ 2 %)",
+                        "fr": "Charge hypoxique, oxymétrie seule (≥ 2 %)",
+                        "en": "Hypoxic burden, oximetry only (≥ 2 %)",
+                        "de": "Hypoxic burden, nur Oxymetrie (≥ 2 %)"},
+    "pdf_endo_yes": {"nl": "ja", "fr": "oui", "en": "yes", "de": "ja"},
+    "pdf_endo_no": {"nl": "nee", "fr": "non", "en": "no", "de": "nein"},
+}
+TRANSLATIONS.update(_PDF_BEYOND_AHI)
+
 # v0.15.0 — AASM v3 clinician-report enrichments (dual AHI, aetiology, flags, conclusion)
 _PDF_AASM_V3 = {
     # De eenheid van een index per uur. Stond op 37 plaatsen hardgecodeerd als

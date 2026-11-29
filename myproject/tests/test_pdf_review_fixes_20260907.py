@@ -242,9 +242,13 @@ def test_stadiawissels_teller_zonder_diagonaal(tmp_path):
 
 # ── 5. Wat de lezer nog miste ────────────────────────────────────────────
 
-def test_ventilatoire_last_boven_referentie_wordt_aandachtspunt(tmp_path):
+def test_ventilatoire_last_is_geen_aandachtspunt_meer(tmp_path):
+    """Tot 0.39.5 een aandachtspunt boven 25 %. Die grens hoort bij het
+    algoritme van Parekh e.a. en is voor de berekening van psgscoring niet
+    aangetoond (v0.40.0); de waarde blijft in de tabel."""
     txt = _render(_results(vb=27.4), tmp_path)
-    assert "Verhoogde ventilatoire last" in txt
+    assert "Verhoogde ventilatoire last" not in txt
+    assert "27.4 %" in txt
 
 
 def test_ventilatoire_last_onder_referentie_geen_aandachtspunt(tmp_path):

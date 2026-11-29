@@ -464,12 +464,24 @@
               {% if rsum.ventilatory_burden is not none %}
               {% set _vb_c = rsum.n_central|default(0) %}
               {% set _vb_om = (rsum.n_obstructive|default(0)) + (rsum.n_mixed|default(0)) %}
-              <tr><td>{{ t('pdf_ventilatory_burden') }}</td><td>{{ rsum.ventilatory_burden }} %{% if _vb_c <= _vb_om %} <span style="color:#6b7a99">(≤ 25%)</span>{% endif %}</td></tr>
+              <tr><td>{{ t('pdf_ventilatory_burden') }}</td><td>{{ rsum.ventilatory_burden }} %</td></tr>
               {% endif %}
               {# Hartslagstijging per event (psgscoring > 0.36.2): alleen met een getal; None (geen pulse, ruw ECG) of een oudere pin = geen rij. #}
               {% set _hrs = (pneumo.get('heart_rate', {}) or {}).get('summary', {}) or {} %}
               {% if _hrs.get('event_hr_surge_bpm') is not none %}
               <tr><td>{{ t('pdf_hr_surge') }}</td><td>{{ _hrs.get('event_hr_surge_bpm') }} bpm <span style="color:#6b7a99" title="{{ t('pdf_hr_surge_note') }}">(n={{ _hrs.get('event_hr_surge_n') }})</span></td></tr>
+              {% endif %}
+              {# Rapportmaten voorbij de AHI (psgscoring 0.40.0): alleen met een getal; oudere resultaten kennen de velden niet. #}
+              {% if _hrs.get('event_delta_hr_bpm') is not none %}
+              <tr><td>{{ t('pdf_delta_hr') }}</td><td>{{ _hrs.get('event_delta_hr_bpm') }} bpm <span style="color:#6b7a99" title="{{ t('pdf_delta_hr_note') }}">(n={{ _hrs.get('event_delta_hr_n') }})</span></td></tr>
+              {% endif %}
+              {% set _ab = (pneumo.get('arousal_burden', {}) or {}) %}
+              {% if _ab.get('arousal_burden_pct') is not none %}
+              <tr><td>Arousal burden</td><td>{{ "%.1f"|format(_ab.get('arousal_burden_pct')) }} %</td></tr>
+              {% endif %}
+              {% set _lat = ((pneumo.get('endotype_clues', {}) or {}).get('low_arousal_threshold', {}) or {}) %}
+              {% if _lat.get('score') is not none %}
+              <tr><td>{{ t('pdf_endo_lat') }}</td><td title="{{ t('pdf_endo_note') }}">Edwards {{ _lat.get('score') }}/3 — {{ t('pdf_endo_lat_yes') if _lat.get('flag') else t('pdf_endo_lat_no') }}</td></tr>
               {% endif %}
               {# Analysevenster van de polygrafieroute (psgscoring 0.37.0 / app 0.39.0): alleen als het venster werkelijk gebouwd is. #}
               {% set _aw = (data.get('analysis_window') if data is mapping else none) or ((data.get('staging') or {}).get('analysis_window') if data is mapping else none) %}
