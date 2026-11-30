@@ -1233,6 +1233,98 @@ def _hdr(title,color=None):
         ("LEFTPADDING",(0,0),(-1,-1),8)]))
     return t
 
+#: Referentiewolk voor de ernstfiguur. Afgeleid van patiëntopnames en daarom
+#: host-lokaal (instance/ is bind-gemount en staat niet in de repository).
+_SEVERITY_REF_PATHS = ("/data/slaapkliniek/instance/severity_reference.json",
+                       "instance/severity_reference.json")
+_SEVERITY_REF_MIN_N = 30
+
+
+def _load_severity_reference():
+    """{'method': str, 'points': [(ahi, burden), ...]} of None.
+
+    None bij een ontbrekend, kapot of te klein bestand: zonder bruikbare wolk
+    hoort er geen figuur te staan, en het verslag mag er nooit op vastlopen.
+    """
+    for pad in _SEVERITY_REF_PATHS:
+        try:
+            with open(pad, encoding="utf-8") as fh:
+                ruw = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(ruw, dict) or not isinstance(ruw.get("points"), list):
+            return None
+        punten = []
+        for p_ in ruw["points"]:
+            try:
+                a_, b_ = float(p_[0]), float(p_[1])
+            except (TypeError, ValueError, IndexError, KeyError):
+                continue
+            if a_ >= 0 and b_ >= 0:
+                punten.append((a_, b_))
+        if len(punten) < _SEVERITY_REF_MIN_N or not ruw.get("method"):
+            return None
+        return {"method": str(ruw["method"]), "points": punten}
+    return None
+
+
+def _burden_none_note(ss, lang):
+    """Voetnoot bij een leeg hypoxic-burden-veld.
+
+    psgscoring 0.40.1 houdt het getal tegen als meer dan 10 % van de slaaptijd
+    geen bruikbare SpO2 heeft en geeft dat aandeel mee. Dan noemt de voetnoot
+    het; anders (oudere resultaten, of geen bruikbare basislijn) de algemene
+    tekst."""
+    frac = ss.get("hypoxic_burden_spo2_bad_fraction")
+    if (ss.get("hypoxic_burden_unreliable")
+            and isinstance(frac, (int, float)) and not isinstance(frac, bool)):
+        pct = f"{frac * 100:.1f}"
+        if lang != "en":
+            pct = pct.replace(".", ",")
+        return t("pdf_burden_signal_note", lang).format(pct=pct)
+    return t("pdf_burden_none_note", lang)
+
+
+def _severity_figure_flowables(pneumo, lang):
+    """De ernstfiguur AHI × hypoxic burden tegen de wolk van de eigen kliniek.
+
+    Lege lijst als de studie geen burden of AHI draagt, als er geen
+    referentiewolk is, of als wolk en studie een andere burden-definitie
+    hebben (dan zou de figuur twee verschillende maten vergelijken).
+    """
+    pneumo = pneumo or {}
+    ss = (pneumo.get("spo2") or {}).get("summary") or {}
+    ahi = ((pneumo.get("respiratory") or {}).get("summary") or {}).get("ahi_total")
+    hb = ss.get("hypoxic_burden")
+    for v in (ahi, hb):
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            return []
+    ref = _load_severity_reference()
+    if ref is None or ref["method"] != ss.get("hypoxic_burden_method"):
+        return []
+    from psgscoring.phenotype_plot import plot_severity_map
+    fig = plot_severity_map(
+        float(ahi), float(hb), reference=ref["points"], scale="log",
+        reference_label=t("pdf_sevmap_ref", lang),
+        study_label=t("pdf_sevmap_study", lang),
+        decimal="." if lang == "en" else ",",
+        labels={"x": t("pdf_sevmap_x", lang), "y": t("pdf_sevmap_y", lang),
+                "classes": tuple(t("pdf_sevmap_classes", lang).split("|")),
+                "annotation": "AHI {ahi}\n" + "burden {burden}"})
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=170)
+    plt.close(fig)
+    buf.seek(0)
+    cap = ParagraphStyle("sevcap", fontName="Helvetica", fontSize=7.5, leading=9.5,
+                         textColor=colors.HexColor("#555555"))
+    return [KeepTogether([
+        _hdr(t("pdf_sevmap_title", lang)), Spacer(1, 0.1 * cm),
+        Image(buf, width=11.0 * cm, height=11.0 * cm * 4.6 / 6.4),
+        Spacer(1, 0.1 * cm),
+        Paragraph(t("pdf_sevmap_caption", lang).format(n=len(ref["points"])), cap),
+        Spacer(1, 0.2 * cm)])]
+
+
 def _beyond_ahi_flowables(pneumo, lang, styles):
     """Sectie 'Endotype-aanwijzingen' + arousal burden (psgscoring 0.40.0).
 
@@ -3800,8 +3892,8 @@ def generate_pdf_report(results:dict, output_path:str,
             [("Hypoxic burden" if ss.get("hypoxic_burden_method") == "azarbarzin"
               else f"Hypoxic burden ({ss.get('hypoxic_burden_method') or '?'})"),
              # `.get(k, "—")` geeft de default NIET terug als de sleutel
-             # bestaat met waarde None -- en dat is precies wat het
-             # burden-plafond doet boven 150. Er stond letterlijk
+             # bestaat met waarde None -- en dat is precies wat de
+             # signaaltoets van de burden doet. Er stond letterlijk
              # "None %·min/u" in een klinisch rapport.
              (f"{ss['hypoxic_burden']} %·min{_UH}"
               if ss.get("hypoxic_burden") is not None else "—"),
@@ -3822,12 +3914,12 @@ def generate_pdf_report(results:dict, output_path:str,
         if _dhr_row:
             story.append(Paragraph(f"<i>{t('pdf_delta_hr_note', lang)}</i>",
                                    styles["SM"])); sp(0.1)
-        # Een leeg burden-veld is een uitspraak (plafond of onbruikbare
+        # Een leeg burden-veld is een uitspraak (signaaltoets of onbruikbare
         # basislijn), geen vergeten cel — maar "—" zonder reden leest als het
         # tweede (91a67fa3). Alleen tonen wanneer het veld bewust None is.
         if ("hypoxic_burden" in ss and ss.get("hypoxic_burden") is None):
             story.append(Paragraph(
-                f"<i>{t('pdf_burden_none_note', lang)}</i>",
+                f"<i>{_burden_none_note(ss, lang)}</i>",
                 styles["SM"])); sp(0.1)
         # De hypoxic burden meet de oppervlakte van event-gerelateerde
         # desaturaties TEN OPZICHTE VAN de baseline. Bij aanhoudende hypoxemie
@@ -3859,6 +3951,13 @@ def generate_pdf_report(results:dict, output_path:str,
             draw_spo2_bands(story, spo2_summary=ss, tib_min=tib_min, t=_t_add)
         except Exception:
             pass
+
+    # ── Ernstfiguur AHI × hypoxic burden (alleen met een referentiewolk) ──
+    try:
+        for _fl in _severity_figure_flowables(pneumo, lang):
+            story.append(_fl)
+    except Exception:
+        logger.warning("ernstfiguur overgeslagen", exc_info=True)
 
     # ── Endotype-aanwijzingen en arousal burden (psgscoring 0.40.0) ──
     # Alleen als de bibliotheek de blokken levert; oudere resultaten kennen

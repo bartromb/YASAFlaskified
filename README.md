@@ -11,7 +11,7 @@ AI-based sleep staging + AASM-compliant respiratory scoring + multilingual clini
 <!-- static release badge: the dynamic github/v/release endpoint intermittently
      fails with "Unable to select next GitHub token from pool" (shields.io token-pool
      rate limit). Bump the version here on each new release. -->
-[![Release](https://img.shields.io/badge/release-v0.40.0-blue)](https://github.com/bartromb/YASAFlaskified/releases/latest)
+[![Release](https://img.shields.io/badge/release-v0.40.1-blue)](https://github.com/bartromb/YASAFlaskified/releases/latest)
 
 ## Demo
 
@@ -44,7 +44,9 @@ The two-tile landing (referral portal for GPs / EDF analysis for sleep professio
   logistic model over pulse-wave and heart-rate features (pre-registered
   replication on 40 held-out nights: median ΔF1 +0.0097, p = 0.0001, count
   unchanged; AHI never touched). The report's provenance table shows whether
-  it ran, and why not when it didn't.
+  it ran, and why not when it didn't. *Since v0.39.2 the U-Net arousal
+  detector is the default and the re-ranker only runs under the LightGBM
+  fallback (a montage without EOG or chin EMG).*
 - **Measured in the FDA currency** — respiratory event agreement expressed
   exactly the way 510(k) autoscorers report it (percent agreement on pooled
   epochs vs a 2-of-3 scorer consensus): median PPA 78.8 % across all 220
@@ -65,9 +67,10 @@ The two-tile landing (referral portal for GPs / EDF analysis for sleep professio
 |------|------|-----|
 | 1 | Sleep staging | YASA LightGBM (Vallat & Walker, *eLife* 2021) |
 | 2 | Respiratory scoring | psgscoring — AASM Manual rules, graded evidence, measured bias corrections |
-| 3 | Arousal detection | Multi-derivation EEG union + LGBM re-classifier + autonomic re-ranking (Pleth/HR) |
+| 3 | Arousal detection | 1D U-Net on EEG + EOG + chin EMG (`unet_v1`, default since v0.39.2); without EOG or chin EMG it falls back to the multi-derivation EEG + LightGBM chain with autonomic re-ranking, and the report says why |
 | 4 | PLM scoring | AASM rules + WASM criteria |
-| 5 | SpO₂ analysis | ODI 3%/4%, baseline (P90), T90 |
+| 5 | SpO₂ analysis | ODI 3%/4%, baseline (P90), T90, hypoxic burden (Azarbarzin 2019) |
+| 5b | Beyond the AHI | Pulse response per event (ΔHR), arousal burden, Edwards low-arousal-threshold score, descriptive endotype clues (since v0.40.0) |
 | 6 | Signal quality | Per-channel grading (flat-line, clipping, disconnect), file-invariance tested |
 | 7 | Clinical reports | PDF, Excel, EDF+, FHIR R4 — NL/FR/EN/DE |
 
@@ -93,7 +96,7 @@ The two-tile landing (referral portal for GPs / EDF analysis for sleep professio
   standing DC offset (which makes EEG look like a flat line no gain can fix) is
   detected and removed with a high-pass before analysis, with a note in the
   report
-- **Configurable scoring profiles** — strict / standard / sensitive
+- **Scoring profiles from psgscoring** — the profile list fills itself from the library (22 profiles: AASM v1–v3 rule sets, CMS 4 %, Chicago 1999, breath-graded and dual-sensor variants); the reference deployment runs `aasm_v3_breath_dual`
 - **Interactive EDF browser** — event overlay with epoch navigation
 - **Multi-site access control** — data isolation per clinical centre, enforced from a `job` table in the database on every job route ([details](MULTI_SITE_GUIDE.md#toegangsmodel-klinische-sites-binnen-één-stack))
 - **Representative epoch examples** — signal snapshots in PDF report for clinical review
@@ -101,7 +104,7 @@ The two-tile landing (referral portal for GPs / EDF analysis for sleep professio
 ## Validation
 
 - **PSG-IPA** (PhysioNet): 5 recordings, 59 scorer sessions — bias +1.69/h, MAE 1.76/h, r = 0.997, weighted κ = 0.839, severity concordance 4/5
-- **MESA** (NSRR, n=150, held out): bias **−1.4/h** against a like-for-like reference, MAE 9.0/h on the default profile; breath-graded scoring raises event F1 by +0.029 (p = 7·10⁻⁸). The often-quoted −5.3/h is measured against a reference that credits hypopneas qualifying only through an arousal — a limb this profile does not apply — so about three quarters of it is a rule we do not run rather than events we miss. Both figures and the caveats are in the [psgscoring README](https://github.com/bartromb/psgscoring#validation)
+- **MESA** (NSRR, single scorer): on n=150 the rule cascade `aasm_v3_rec` has a bias of **−1.4/h** against a like-for-like reference (MAE 10.1/h against the standard reference), and breath-graded scoring raises event F1 by +0.029 (p = 7·10⁻⁸). On 140 of those nights, pre-registered, the current default `aasm_v3_breath_dual` reaches bias **+0.5/h**, MAE 8.0/h, event F1 0.557. The often-quoted −5.3/h is measured against a reference that credits hypopneas qualifying only through an arousal — a limb this profile does not apply — so about three quarters of it is a rule we do not run rather than events we miss. Both figures and the caveats are in the [psgscoring README](https://github.com/bartromb/psgscoring#validation)
 - **AZORG** (approved, EC 2026-07-23): n≥50, Bland-Altman, weighted κ — protocol AZORG-YASA-2026-001
 
 Five recordings and one external cohort is enough to expose defects, not

@@ -2110,6 +2110,43 @@ _PDF_BEYOND_AHI = {
         "fr": "Durée des événements (médiane) : tous {a} s, apnées {ap} s, hypopnées {h} s.",
         "en": "Event duration (median): all events {a} s, apnoeas {ap} s, hypopnoeas {h} s.",
         "de": "Ereignisdauer (Median): alle {a} s, Apnoen {ap} s, Hypopnoen {h} s."},
+    "pdf_sevmap_title": {"nl": "Ernst in twee dimensies: AHI en hypoxic burden",
+                         "fr": "Sévérité en deux dimensions : IAH et charge hypoxique",
+                         "en": "Severity in two dimensions: AHI and hypoxic burden",
+                         "de": "Schweregrad in zwei Dimensionen: AHI und hypoxische Last"},
+    "pdf_sevmap_caption": {
+        "nl": ("De AHI telt events; de hypoxic burden weegt hun diepte en duur. Grijs: "
+               "diagnostische PSG's van de eigen kliniek (n = {n}), met dezelfde automatische "
+               "scoring en dezelfde definitie berekend. Logaritmische assen. Beschrijvend: de "
+               "wolk is een verwezen populatie, geen normaalwaarden."),
+        "fr": ("L'IAH compte les événements ; la charge hypoxique pondère leur profondeur et "
+               "leur durée. En gris : PSG diagnostiques de notre clinique (n = {n}), calculées "
+               "avec le même scorage automatique et la même définition. Axes logarithmiques. "
+               "Descriptif : le nuage est une population adressée, pas des valeurs normales."),
+        "en": ("The AHI counts events; the hypoxic burden weighs their depth and duration. "
+               "Grey: diagnostic PSGs from our own clinic (n = {n}), computed with the same "
+               "automatic scoring and the same definition. Logarithmic axes. Descriptive: the "
+               "cloud is a referred population, not normal values."),
+        "de": ("Der AHI zählt Ereignisse; die hypoxische Last gewichtet deren Tiefe und Dauer. "
+               "Grau: diagnostische PSGs der eigenen Klinik (n = {n}), mit derselben "
+               "automatischen Auswertung und derselben Definition berechnet. Logarithmische "
+               "Achsen. Beschreibend: die Wolke ist eine zugewiesene Population, keine "
+               "Normalwerte.")},
+    "pdf_sevmap_x": {"nl": "AHI (events per uur slaap): frequentie",
+                     "fr": "IAH (événements par heure de sommeil) : fréquence",
+                     "en": "AHI (events per hour of sleep): frequency",
+                     "de": "AHI (Ereignisse pro Stunde Schlaf): Häufigkeit"},
+    "pdf_sevmap_y": {"nl": "Hypoxic burden (%·min/u): dosis",
+                     "fr": "Charge hypoxique (%·min/h) : dose",
+                     "en": "Hypoxic burden (%·min/h): dose",
+                     "de": "Hypoxische Last (%·min/h): Dosis"},
+    "pdf_sevmap_classes": {"nl": "geen|mild|matig|ernstig", "fr": "aucun|léger|modéré|sévère",
+                           "en": "none|mild|moderate|severe",
+                           "de": "kein|leicht|mittel|schwer"},
+    "pdf_sevmap_ref": {"nl": "eigen kliniek", "fr": "notre clinique", "en": "own clinic",
+                       "de": "eigene Klinik"},
+    "pdf_sevmap_study": {"nl": "deze studie", "fr": "cette étude", "en": "this study",
+                         "de": "diese Studie"},
     "pdf_endo_note": {
         "nl": ("Aanwijzingen uit de standaard-PSG, geen biomarkers: de endotypes zijn "
                "fysiologische eigenschappen die een PSG niet rechtstreeks meet. Alleen de "
@@ -4575,25 +4612,44 @@ _PDF_V0382 = {
         "fr": "Charge ventilatoire élevée ({vb} %, référence ≤ 25 %)",
         "en": "Elevated ventilatory burden ({vb} %, reference ≤ 25 %)",
         "de": "Erhöhte ventilatorische Last ({vb} %, Referenz ≤ 25 %)"},
-    # Hypoxic burden "—" zonder reden: het plafond of een onbruikbare
-    # basislijn zet het veld bewust op None — dat is een uitspraak.
+    # Hypoxic burden "—" zonder reden: een onbruikbare basislijn of de
+    # signaaltoets (psgscoring 0.40.1: meer dan 10 % van de slaaptijd zonder
+    # bruikbare SpO2) zet het veld bewust op None — dat is een uitspraak.
+    # Tot 0.40.0 was dat een vast plafond van 150.
     "pdf_burden_none_note": {
         "nl": ("Hypoxic burden: niet berekenbaar op deze opname (geen "
-               "bruikbare desaturatie-basislijn, of boven het rapporteerbare "
-               "plafond). Het veld blijft leeg in plaats van een "
-               "onbetrouwbaar getal te tonen."),
+               "bruikbare desaturatie-basislijn, of meer dan 10 % van de "
+               "slaaptijd zonder bruikbaar SpO2-signaal). Het veld blijft "
+               "leeg in plaats van een onbetrouwbaar getal te tonen."),
         "fr": ("Charge hypoxique : non calculable sur cet enregistrement "
                "(pas de ligne de base de désaturation exploitable, ou "
-               "au-dessus du plafond rapportable). Le champ reste vide "
+               "plus de 10 % du temps de sommeil sans signal SpO2 "
+               "exploitable). Le champ reste vide "
                "plutôt que d'afficher un chiffre non fiable."),
         "en": ("Hypoxic burden: not computable on this recording (no usable "
-               "desaturation baseline, or above the reportable ceiling). "
+               "desaturation baseline, or more than 10 % of sleep time "
+               "without a usable SpO2 signal). "
                "The field is left empty rather than showing an unreliable "
                "number."),
         "de": ("Hypoxische Last: auf dieser Aufzeichnung nicht berechenbar "
-               "(keine brauchbare Desaturierungs-Baseline oder über der "
-               "berichtbaren Obergrenze). Das Feld bleibt leer, statt eine "
+               "(keine brauchbare Desaturierungs-Baseline oder mehr als "
+               "10 % der Schlafzeit ohne brauchbares SpO2-Signal). "
+               "Das Feld bleibt leer, statt eine "
                "unzuverlässige Zahl zu zeigen.")},
+    # psgscoring 0.40.1: de signaaltoets hield het getal tegen en zegt hoeveel
+    # van de slaaptijd onbruikbaar was. Dan hoort dat getal in de voetnoot.
+    "pdf_burden_signal_note": {
+        "nl": ("Hypoxic burden: niet gerapporteerd. {pct} % van de slaaptijd "
+               "heeft geen bruikbaar SpO2-signaal (buiten bereik of "
+               "ontbrekend; grens 10 %)."),
+        "fr": ("Charge hypoxique : non rapportée. {pct} % du temps de sommeil "
+               "est sans signal SpO2 exploitable (hors plage ou manquant ; "
+               "seuil 10 %)."),
+        "en": ("Hypoxic burden: not reported. {pct} % of sleep time has no "
+               "usable SpO2 signal (out of range or missing; limit 10 %)."),
+        "de": ("Hypoxische Last: nicht berichtet. {pct} % der Schlafzeit "
+               "ohne brauchbares SpO2-Signal (außerhalb des Bereichs oder "
+               "fehlend; Grenze 10 %).")},
     # Besluit: de kop zegt "(experimental)", maar de verwijzer leest het
     # Besluit — daar hoort de profielwaarschuwing dus ook.
     "pdf_concl_exploratory": {

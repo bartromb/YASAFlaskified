@@ -1,3 +1,36 @@
+# v0.40.1 — 2026-11-30 — pin psgscoring 0.40.1: hypoxic burden met signaaltoets in plaats van het plafond van 150; ernstfiguur AHI × hypoxic burden in het verslag
+
+**Pin `psgscoring[ml]==0.40.1`.** Meting en beperkingen:
+`psgscoring/docs/hypoxic_burden_signaaltoets_20261130.md`.
+
+**Wat verandert er op een verslag.**
+- **Hypoxic burden boven 150 krijgt een getal.** Tot nu bleef het veld leeg boven
+  150 %·min/u. Op 306 diagnostische PSG's van de eigen kliniek trof dat 34 van de 101 nachten
+  met een AHI van 30 of meer, bijna altijd op een bruikbaar signaal.
+- **Hypoxic burden op een slecht signaal krijgt geen getal meer**, ook onder 150: het veld
+  blijft leeg als meer dan 10 % van de slaaptijd geen bruikbare SpO2 heeft (buiten 50–100 % of
+  ontbrekend). Op hetzelfde cohort: 12 nachten zonder getal in plaats van 34, waarvan 9 tot nu
+  wel een getal toonden. De voetnoot noemt het aandeel ("14,8 % van de slaaptijd…"); bij
+  oudere resultaten of een andere reden staat de algemene tekst.
+- **Nieuwe figuur "Ernst in twee dimensies"** vóór de sectie Endotype-aanwijzingen: de AHI
+  tegenover de hypoxic burden van deze patiënt op logaritmische assen, tegen de wolk van de
+  eigen kliniek. De figuur verschijnt alleen als er een AHI en een burden volgens de
+  gepubliceerde definitie zijn én het referentiebestand
+  `instance/severity_reference.json` bestaat met minstens 30 punten van dezelfde definitie.
+  Het bestand staat niet in git (punten per patiënt); zonder bestand ontbreekt de figuur en
+  verandert er verder niets. De wolk is beschrijvend: een verwezen populatie, geen
+  normaalwaarden.
+
+**Beperkingen.** Ruis die binnen 50–100 % blijft ziet de signaaltoets niet; het plafond ving
+zulke ruis alleen boven 150 en nu vangt niets haar. De grens van 10 % is op één cohort en één
+oximetertype gekozen. Bestaande resultaten veranderen niet: het nieuwe gedrag geldt voor
+nieuwe analyses en herberekeningen. De vertalingen FR/DE/EN van de nieuwe teksten zijn niet
+door een moedertaalspreker nagelezen.
+
+**Documentatie.** README: U-Net als standaard-arousaldetector sinds v0.39.2, profielen uit de
+bibliotheek, MESA-cijfers gelijkgetrokken met psgscoring, pijplijnstappen hypoxic burden en
+voorbij de AHI.
+
 # v0.40.0 — 2026-11-29 — pin psgscoring 0.40.0: rapportmaten voorbij de AHI in verslag en resultatenpagina; het hypoxic-burden-getal volgt de gepubliceerde definitie
 
 **Pin `psgscoring[ml]==0.40.0`.** Achtergrond, keuzes en bronnen:

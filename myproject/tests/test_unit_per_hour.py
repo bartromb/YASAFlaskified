@@ -92,8 +92,8 @@ def test_het_nederlandstalige_psg_rapport_blijft_ongemoeid():
 
 def test_een_ontbrekende_waarde_wordt_geen_letterlijke_None():
     """`ss.get(k, "—")` geeft de default NIET terug als de sleutel bestaat met
-    waarde None -- en dat is precies wat het hypoxic-burden-plafond doet boven
-    150. Er stond letterlijk "None %·min/u" in een klinisch rapport."""
+    waarde None -- en dat is precies wat de signaaltoets van de hypoxic burden
+    doet. Er stond letterlijk "None %·min/u" in een klinisch rapport."""
     pad = os.path.join(MY, "generate_pdf_report.py")
     with open(pad, encoding="utf-8") as f:
         bron = f.read()
