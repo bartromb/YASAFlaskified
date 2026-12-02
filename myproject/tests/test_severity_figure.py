@@ -107,3 +107,23 @@ def test_zonder_aandeel_blijft_de_algemene_voetnoot():
                {"hypoxic_burden": None, "hypoxic_burden_spo2_bad_fraction": 0.02},
                {"hypoxic_burden": None, "hypoxic_burden_unreliable": "boven plafond"}):
         assert g._burden_none_note(ss, "nl") == t("pdf_burden_none_note", "nl")
+
+
+# ── 0.40.2: de wolk bestaat uit diagnostische nachten ─────────────────────────
+@pytest.mark.parametrize("study_type, verwacht", [
+    ("diagnostic_psg", True), ("diagnostic_pg", True), (None, True),
+    ("titration_psg_cpap", False), ("titration_pg_cpap", False), ("titration_pg_mra", False),
+])
+def test_figuur_alleen_bij_diagnostische_studies(tmp_path, monkeypatch, study_type, verwacht):
+    """Een titratienacht onder therapie hoort niet tegen een wolk van diagnostische nachten."""
+    _ref(tmp_path, monkeypatch)
+    fl = g._severity_figure_flowables(_basis()["pneumo"], "nl", study_type=study_type)
+    assert bool(fl) is verwacht
+
+
+def test_verslag_van_een_titratie_draagt_de_figuur_niet(tmp_path, monkeypatch):
+    _ref(tmp_path, monkeypatch)
+    diag = _basis(); diag["study_type"] = "diagnostic_psg"
+    titr = _basis(); titr["study_type"] = "titration_psg_cpap"
+    assert "eigen kliniek" in _render(diag, tmp_path)
+    assert "eigen kliniek" not in _render(titr, tmp_path)

@@ -88,6 +88,7 @@ from flask_login import (
 )
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFError, CSRFProtect
+from hypno_timeline import timeline_of
 
 # Pneumo-analyse (nieuw v7.1)
 from pneumo_analysis import detect_channels as pneumo_detect_channels
@@ -3781,7 +3782,7 @@ def score_editor(job_id):
     """Epoch-per-epoch scorer zonder EDF-viewer (v10)."""
     data = _load_results(job_id)
     pat  = data.get("patient_info", {})
-    tl   = data.get("hypnogram_timeline", {}).get("timeline", [])
+    tl   = timeline_of(data)
     hypno = data.get("staging", {}).get("hypnogram", [])
     if not hypno and tl:
         hypno = [ep.get("stage", "W") for ep in tl]
@@ -3808,7 +3809,7 @@ def score_v12(job_id):
     _require_job_access(job_id)
     data = _load_results(job_id)
     pat  = data.get("patient_info", {})
-    tl   = data.get("hypnogram_timeline", {}).get("timeline", [])
+    tl   = timeline_of(data)
     hypno = data.get("staging", {}).get("hypnogram", [])
     if not hypno and tl:
         hypno = [ep.get("stage", "W") for ep in tl]

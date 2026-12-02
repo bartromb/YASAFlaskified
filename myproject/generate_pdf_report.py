@@ -9,6 +9,7 @@ import os
 from datetime import date
 
 import matplotlib
+from hypno_timeline import timeline_of
 from i18n import t
 from version import PSGSCORING_VERSION as _PSGSCORING_VERSION
 from version import __version__ as _APP_VERSION
@@ -1285,13 +1286,18 @@ def _burden_none_note(ss, lang):
     return t("pdf_burden_none_note", lang)
 
 
-def _severity_figure_flowables(pneumo, lang):
+def _severity_figure_flowables(pneumo, lang, study_type=None):
     """De ernstfiguur AHI × hypoxic burden tegen de wolk van de eigen kliniek.
 
     Lege lijst als de studie geen burden of AHI draagt, als er geen
-    referentiewolk is, of als wolk en studie een andere burden-definitie
-    hebben (dan zou de figuur twee verschillende maten vergelijken).
+    referentiewolk is, als wolk en studie een andere burden-definitie
+    hebben (dan zou de figuur twee verschillende maten vergelijken), of als
+    de studie een titratie is: de wolk bestaat uit diagnostische nachten, en
+    een nacht onder therapie hoort daar niet tegen afgezet.
     """
+    from study_type import is_titration as _is_titr
+    if study_type and _is_titr(study_type):
+        return []
     pneumo = pneumo or {}
     ss = (pneumo.get("spo2") or {}).get("summary") or {}
     ahi = ((pneumo.get("respiratory") or {}).get("summary") or {}).get("ahi_total")
@@ -2535,7 +2541,7 @@ def generate_pdf_report(results:dict, output_path:str,
     story.append(_hdr(t("rpt_sec0b", lang))); sp(0.1)
 
     # Bereken gedeelde tijdsduur (uren) voor alle grafieken
-    timeline = results.get("hypnogram_timeline", {}).get("timeline", [])
+    timeline = timeline_of(results)
     n_epochs = len(timeline) if timeline else 0
     dur_h = n_epochs * 30 / 3600 if n_epochs > 0 else float(meta.get("duration_min", 480)) / 60
 
@@ -3954,7 +3960,7 @@ def generate_pdf_report(results:dict, output_path:str,
 
     # ── Ernstfiguur AHI × hypoxic burden (alleen met een referentiewolk) ──
     try:
-        for _fl in _severity_figure_flowables(pneumo, lang):
+        for _fl in _severity_figure_flowables(pneumo, lang, study_type=study_type):
             story.append(_fl)
     except Exception:
         logger.warning("ernstfiguur overgeslagen", exc_info=True)

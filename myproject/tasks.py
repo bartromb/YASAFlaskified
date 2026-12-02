@@ -384,7 +384,7 @@ def run_analysis_job(job_id: str) -> dict:
                                  "error": "polygrafie — geen EEG, geen staging",
                                  "stats": {}},
             "artifacts":        {"success": False, "artifact_epochs": []},
-            "hypnogram_timeline": [],
+            "hypnogram_timeline": {"timeline": []},
         }
     else:
         if set(analyse_needed) == set(staging_needed):

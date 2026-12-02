@@ -1,3 +1,28 @@
+# v0.40.2 — 2026-12-02 — polygrafie krijgt weer een verslag; ernstfiguur alleen bij diagnostische studies
+
+**Geen wijziging aan psgscoring (pin blijft 0.40.1); scoring en indices ongewijzigd.**
+
+**Hersteld: PDF en Excel mislukten op elke polygrafie.** Sinds v0.19.3 slaat de worker bij een
+polygrafie `hypnogram_timeline` op als een lege lijst, terwijl het PDF-verslag, het
+Excel-verslag en de epoch-editor het veld als dict lazen
+(`'list' object has no attribute 'get'`). De analyse meldde zich als geslaagd, maar er kwam
+geen verslag. Vastgesteld bij de herrekening van 02-12-2026: de vier titratie-polygrafieën op
+productie hadden nooit een PDF of Excel. De bestaande polygrafietests zetten alleen
+`is_polygraphy` op een PSG-voorbeeld en gebruikten nooit de vorm die de worker aflevert.
+- Nieuwe gedeelde lezer `hypno_timeline.timeline_of`, die beide vormen verdraagt (ook de
+  resultaten die al op schijf staan), gebruikt in `generate_pdf_report`,
+  `generate_excel_report` en twee routes van de epoch-editor.
+- De worker levert bij polygrafie voortaan `{"timeline": []}`.
+- Bestaande polygrafieën krijgen hun verslag na een heranalyse.
+
+**Ernstfiguur alleen bij diagnostische studies.** De figuur "Ernst in twee dimensies" zet de
+patiënt tegen de wolk van diagnostische PSG's van de eigen kliniek. Bij een titratie (PSG of
+polygrafie, CPAP of MRA) verschijnt ze niet meer: een nacht onder therapie hoort niet tegen
+die wolk. Een diagnostische polygrafie krijgt de figuur wel, hoewel de wolk alleen PSG's bevat.
+
+**Tests.** `tests/test_polygraphy_empty_timeline.py` (9) en zeven nieuwe in
+`tests/test_severity_figure.py`; alle faalden vóór de herstelling.
+
 # v0.40.1 — 2026-11-30 — pin psgscoring 0.40.1: hypoxic burden met signaaltoets in plaats van het plafond van 150; ernstfiguur AHI × hypoxic burden in het verslag
 
 **Pin `psgscoring[ml]==0.40.1`.** Meting en beperkingen:

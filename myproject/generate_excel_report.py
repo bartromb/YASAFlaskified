@@ -3,6 +3,7 @@ generate_excel_report.py — Multi-sheet Excel export voor YASAFlaskified
 Gebruik: xlsx_path = generate_excel_report(results_dict, output_path)
 """
 
+from hypno_timeline import timeline_of
 from openpyxl import Workbook
 from openpyxl.chart import RadarChart, Reference
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -191,7 +192,7 @@ def build_stats_sheet(wb, results):
 
 def build_hypno_sheet(wb, results):
     ws = wb.create_sheet("Hypnogram")
-    timeline = results.get("hypnogram_timeline", {}).get("timeline", [])
+    timeline = timeline_of(results)
     start = sheet_title(ws, "Hypnogram Tijdlijn", span=4)
     write_header_row(ws, start, ["Epoch", "Tijd", "Slaapfase", "Tijdstip (min)"], span=4)
     for i, ep in enumerate(timeline, start=start+1):
