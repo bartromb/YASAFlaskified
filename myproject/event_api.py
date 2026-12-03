@@ -94,9 +94,15 @@ def _extract_ai_events(job_id: str, upload_folder: str) -> list[dict]:
 
     with open(res_path) as f:
         results = json.load(f)
+    events = _ai_events_from(results)
+    logger.info("AI-events geëxtraheerd voor %s: %d events", job_id, len(events))
+    return events
 
-    pneumo = results.get("pneumo", {})
-    resp   = pneumo.get("respiratory", {})
+
+def _ai_events_from(results: dict) -> list[dict]:
+    """De eventlijst van de analyse zelf, in het formaat van de editor."""
+    pneumo = results.get("pneumo") or {}
+    resp   = pneumo.get("respiratory") or {}
     events = []
 
     # Respiratoire events (als gedetailleerde lijst aanwezig)
@@ -117,7 +123,7 @@ def _extract_ai_events(job_id: str, upload_folder: str) -> list[dict]:
         })
 
     # Arousals
-    arous = pneumo.get("arousal", {})
+    arous = pneumo.get("arousal") or {}
     for ev in arous.get("events", []):
         t_start = float(ev.get("t_start", ev.get("onset_s", 0)))
         dur     = float(ev.get("duration", 5.0))
@@ -133,7 +139,6 @@ def _extract_ai_events(job_id: str, upload_folder: str) -> list[dict]:
             "modified_at": _now_iso(),
         })
 
-    logger.info("AI-events geëxtraheerd voor %s: %d events", job_id, len(events))
     return events
 
 
@@ -148,6 +153,10 @@ def _map_yasa_type(yasa_type: str) -> str:
         "ar": "AR",
     }
     key = str(yasa_type).strip().lower()
+    if key.startswith("hypopnea"):
+        # hypopnea_central, hypopnea_obstructive, hypopnea_uncertain: tot 0.40.2 vielen ze op de
+        # standaard en heetten ze in de editor obstructieve apneu.
+        return "H"
     return m.get(key, "OA")
 
 
@@ -179,7 +188,7 @@ def save_events(job_id: str, upload_folder: str,
         json.dump(payload, f, indent=2)
 
     # Sync naar results.json
-    _sync_to_results(job_id, upload_folder, stats)
+    _sync_to_results(job_id, upload_folder, stats, events)
 
     logger.info("Events opgeslagen voor %s: %d events, AHI=%.1f",
                 job_id, len(events), stats.get("ahi_total", 0))
@@ -187,19 +196,37 @@ def save_events(job_id: str, upload_folder: str,
 
 
 def _get_tst_hours(job_id: str, upload_folder: str) -> float:
-    """Haal TST op uit results.json (voor AHI-noemer)."""
+    """De noemer van de index, in uren; 0.0 als er geen bekend is.
+
+    Eerst de noemer waarmee de bibliotheek zelf rekende (`index_denominator_h`: slaaptijd zonder
+    artefact bij een PSG, analysetijd bij een polygrafie), dan de TST, dan de opnameduur. Tot
+    0.40.2 stond de TST voorop en viel een polygrafie op één uur terug.
+    """
     try:
         with open(_results_path(job_id, upload_folder)) as f:
             data = json.load(f)
-        tst_min = data.get("sleep_statistics", {}).get("stats", {}).get("TST")
-        if tst_min:
-            return float(tst_min) / 60.0
-        # Fallback: duur opname uit meta
-        dur_s = data.get("meta", {}).get("duration_s") or \
-                data.get("meta", {}).get("duration_min", 0) * 60
-        return float(dur_s) / 3600.0
     except Exception:
-        return 1.0  # Noodgeval: 1u zodat deling niet crasht
+        return 0.0
+    return _denominator_hours(data) or 0.0
+
+
+def _denominator_hours(data: dict) -> float | None:
+    resp = (data.get("pneumo") or {}).get("respiratory") or {}
+    bron = resp.get("summary_before_manual_edit") or resp.get("summary") or {}
+    tst = ((data.get("sleep_statistics") or {}).get("stats") or {}).get("TST")
+    duur = (data.get("meta") or {}).get("duration_min")
+    kandidaten = [
+        bron.get("index_denominator_h"),
+        tst / 60.0 if isinstance(tst, (int, float)) else None,
+        duur / 60.0 if isinstance(duur, (int, float)) else None,
+    ]
+    for k in kandidaten:
+        try:
+            if k and float(k) > 0:
+                return float(k)
+        except (TypeError, ValueError):
+            continue
+    return None
 
 
 def _calc_stats(events: list[dict], tst_h: float) -> dict:
@@ -248,26 +275,100 @@ def _calc_stats(events: list[dict], tst_h: float) -> dict:
     }
 
 
-def _sync_to_results(job_id: str, upload_folder: str, stats: dict):
-    """Schrijf herberekende stats terug naar results.json."""
+def _type_counts(events: list[dict]) -> dict:
+    counts = {t: 0 for t in EVENT_TYPES}
+    for ev in events:
+        if ev.get("type") in counts:
+            counts[ev["type"]] += 1
+    return counts
+
+
+#: Welk telveld van de bibliotheeksamenvatting bij welk editortype hoort.
+_TELVELD = {"OA": "n_obstructive", "CA": "n_central", "MA": "n_mixed", "H": "n_hypopnea"}
+
+_EDIT_CODE = "events_manually_edited"
+
+
+def _sync_to_results(job_id: str, upload_folder: str, stats: dict,
+                     events: list[dict] | None = None):
+    """Verwerk de manuele correctie in results.json zonder de samenvatting te vervangen.
+
+    De samenvatting van de bibliotheek blijft staan. Alleen wat de gebruiker toevoegde of
+    weghaalde telt: het verschil per type tussen de gecorrigeerde lijst en de lijst uit de
+    analyse, gedeeld door de noemer van de bibliotheek. Zo verandert een toegevoegde arousal
+    de AHI niet, en verschuift een eventtype dat de editor anders noemt de telling niet.
+
+    Tot 0.40.2 werd de hele samenvatting vervangen door `stats`: AHI = alle events gedeeld door
+    de TST (bij polygrafie door één uur), en `ahi_rem`, de fenotypes en de noemer waren weg.
+    """
     try:
         res_path = _results_path(job_id, upload_folder)
         with open(res_path) as f:
             data = json.load(f)
-        # Overschrijf respiratory summary
-        if "pneumo" not in data:
-            data["pneumo"] = {}
-        if "respiratory" not in data["pneumo"]:
-            data["pneumo"]["respiratory"] = {}
-        data["pneumo"]["respiratory"]["summary"] = stats
-        data["pneumo"]["respiratory"]["manually_corrected"] = True
+        resp = data.setdefault("pneumo", {}).setdefault("respiratory", {})
+        origineel = resp.get("summary_before_manual_edit")
+        if origineel is None:
+            origineel = dict(resp.get("summary") or {})
+            resp["summary_before_manual_edit"] = dict(origineel)
+
+        nu = _type_counts(events if events is not None
+                          else load_events(job_id, upload_folder))
+        basis = _type_counts(_ai_events_from(data))
+        delta = {t: nu[t] - basis[t] for t in EVENT_TYPES}
+        d_ahi = sum(delta[t] for t in AHI_TYPES)
+        d_oahi = sum(delta[t] for t in OAHI_TYPES)
+        den = _denominator_hours(data)
+
+        nieuw = dict(origineel)
+        for t, veld in _TELVELD.items():
+            if isinstance(origineel.get(veld), (int, float)):
+                nieuw[veld] = origineel[veld] + delta[t]
+        if isinstance(origineel.get("n_ah_total"), (int, float)):
+            nieuw["n_ah_total"] = origineel["n_ah_total"] + d_ahi
+
+        def _schuif(veld, d):
+            oud = origineel.get(veld)
+            if d and den and isinstance(oud, (int, float)):
+                nieuw[veld] = round(max(oud + d / den, 0.0), 1)
+
+        _schuif("ahi_total", d_ahi)
+        _schuif("oahi", d_oahi)
+        _schuif("rdi", d_ahi + delta["RERA"])
+        _schuif("hypopnea_index", delta["H"])
+        _schuif("obstructive_index", delta["OA"])
+        _schuif("central_index", delta["CA"])
+        _schuif("mixed_index", delta["MA"])
+        resp["summary"] = nieuw
+        resp["manually_corrected"] = True
+
+        waarsch = [w for w in (data.get("analysis_warnings") or [])
+                   if w.get("code") != _EDIT_CODE]
+        if any(delta.values()):
+            wat = ", ".join(f"{EVENT_TYPES[t]['label']} {delta[t]:+d}"
+                            for t in EVENT_TYPES if delta[t])
+            waarsch.append({
+                "code": _EDIT_CODE, "severity": "info",
+                "message": (
+                    f"Events zijn manueel gecorrigeerd ({wat}). "
+                    + ("De AHI, de OAHI en de RDI zijn daarop aangepast"
+                       if den else
+                       "De indexen zijn NIET aangepast: er is geen noemer bekend")
+                    + "; de indexen per slaapstadium en houding, de arousal-index, de "
+                    "fenotypes en de hypoxic burden dateren van vóór de correctie."),
+            })
+        data["analysis_warnings"] = waarsch
+
         with open(res_path, "w") as f:
-            json.dump(data, f, indent=2, default=str)
+            json.dump(data, f, indent=2)
+        if den:
+            # Wat de editor terugkrijgt moet hetzelfde getal zijn als wat het verslag toont.
+            for veld in ("ahi_total", "oahi", "rdi"):
+                if isinstance(nieuw.get(veld), (int, float)):
+                    stats[veld] = nieuw[veld]
+            stats["tst_h"] = round(den, 2)
     except Exception as e:
         logger.warning("Sync naar results.json mislukt: %s", e)
 
-
-# ── Event-operaties ───────────────────────────────────────────────────────────
 
 def add_event(job_id: str, upload_folder: str,
               ev_type: str, t_start: float,

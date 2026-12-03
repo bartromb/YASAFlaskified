@@ -11,6 +11,7 @@ from datetime import date
 import matplotlib
 from hypno_timeline import timeline_of
 from i18n import t
+from result_shape import recording_minutes
 from version import PSGSCORING_VERSION as _PSGSCORING_VERSION
 from version import __version__ as _APP_VERSION
 
@@ -125,6 +126,19 @@ def _styles():
     return s
 
 # ── Hulp ───────────────────────────────────────────────────────
+def _leeg(d, key, default="—"):
+    """`d[key]`, of een streepje als de sleutel ontbreekt of de waarde `None` is.
+
+    `d.get(key, "—")` geeft `None` terug wanneer de sleutel bestaat met een lege waarde, en dan
+    stond er "None" met een eenheid erachter in het verslag (36 nachten zonder apneus op productie).
+    """
+    try:
+        r = d.get(key)
+    except AttributeError:
+        return default
+    return default if r is None else r
+
+
 def _v(d,*keys,default="—",fmt=None):
     try:
         r=d
@@ -1130,13 +1144,21 @@ def _clinical_flags(rsum, pneumo, ss, asum, lang="nl", warnings=None,
     return flags
 
 
-def _auto_conclusion(rsum, pneumo, ss, lang="nl"):
+def _auto_conclusion(rsum, pneumo, ss, lang="nl", index_label="AHI"):
     """B1: descriptive auto-generated impression (informational; the physician's
     manual diagnosis always takes precedence). Combines severity+syndrome with
     phenotype and burden qualifiers into one sentence."""
     _UH = t("unit_per_hour", lang)
+    # Geen AHI is geen AHI van nul. Tot 0.40.2 werd een niet-berekenbare index (noemer nul, of
+    # een mislukte ademhalingsstap) hier 0 en dus "Geen significante slaapapneu".
+    _resp = (pneumo or {}).get("respiratory") or {}
+    _ruw = (rsum or {}).get("ahi_total")
+    if _ruw is None or _resp.get("success") is False:
+        _reden = (rsum or {}).get("index_unavailable_reason") or _resp.get("error")
+        zin = t("pdf_concl_unavailable", lang).format(idx=index_label)
+        return f"{zin} ({_reden})" if _reden else zin
     try:
-        ahi = float(rsum.get("ahi_total", 0) or 0)
+        ahi = float(_ruw)
     except Exception:
         return None
 
@@ -1167,7 +1189,7 @@ def _auto_conclusion(rsum, pneumo, ss, lang="nl"):
         _ther = None
 
     if ahi < 5 and _ther is None:
-        return t("pdf_concl_none", lang)
+        return t("pdf_concl_none", lang).format(idx=index_label)
     sev = _sev_with_syndrome(ahi, rsum, lang)          # e.g. "Matig OSAS"
     if _ther is not None:
         sev = f"{sev} {t('pdf_concl_without_cpap', lang)}"
@@ -1188,7 +1210,7 @@ def _auto_conclusion(rsum, pneumo, ss, lang="nl"):
             quals.append(t("pdf_concl_hypoxemia", lang))
     except Exception:
         pass
-    txt = f"{sev} (AHI {ahi:.1f}{_UH}"
+    txt = f"{sev} ({index_label} {ahi:.1f}{_UH}"
     if quals:
         txt += ", " + ", ".join(quals)
     txt += ")."
@@ -1286,7 +1308,7 @@ def _burden_none_note(ss, lang):
     return t("pdf_burden_none_note", lang)
 
 
-def _severity_figure_flowables(pneumo, lang, study_type=None):
+def _severity_figure_flowables(pneumo, lang, study_type=None, is_polygraphy=False):
     """De ernstfiguur AHI × hypoxic burden tegen de wolk van de eigen kliniek.
 
     Lege lijst als de studie geen burden of AHI draagt, als er geen
@@ -1299,6 +1321,14 @@ def _severity_figure_flowables(pneumo, lang, study_type=None):
     if study_type and _is_titr(study_type):
         return []
     pneumo = pneumo or {}
+    # De wolk bestaat uit diagnostische PSG's. Een REI (noemer: analysetijd) hoort daar niet op,
+    # en van een split-night zou de nacht-AHI erop staan terwijl het verslag met het
+    # diagnostische deel opent.
+    from study_type import is_polygraphy as _is_pg
+    if is_polygraphy or (study_type and _is_pg(study_type)):
+        return []
+    if ((pneumo.get("split_night") or {}).get("detected")):
+        return []
     ss = (pneumo.get("spo2") or {}).get("summary") or {}
     ahi = ((pneumo.get("respiratory") or {}).get("summary") or {}).get("ahi_total")
     hb = ss.get("hypoxic_burden")
@@ -2192,7 +2222,12 @@ def generate_pdf_report(results:dict, output_path:str,
         leftMargin=ML,rightMargin=MR,
         topMargin=MT+1.2*cm,bottomMargin=MB+0.6*cm)
 
-    meta  =results.get("meta",{})
+    meta  =dict(results.get("meta") or {})
+    # Een polygrafie van vóór 0.40.3 draagt geen `meta`: de duur volgt dan uit het hypnogram.
+    if not isinstance(meta.get("duration_min"), (int, float)):
+        _duur = recording_minutes(results)
+        if _duur is not None:
+            meta["duration_min"] = _duur
     stats =results.get("sleep_statistics",{}).get("stats",{})
     pat   =results.get("patient_info",{})
     pneumo=results.get("pneumo",{})
@@ -2270,7 +2305,7 @@ def generate_pdf_report(results:dict, output_path:str,
     pname =(pat.get("patient_name","") or "").strip()
     pfirst=(pat.get("patient_firstname","") or "").strip()
     full  =f"{pname}, {pfirst}".strip(", ") or "—"
-    dob   =str(pat.get("dob","—") or "—")
+    dob   =str(_leeg(pat, "dob") or "—")
     age_s ="—"
     try:
         parts=dob.replace("/","-").split("-")
@@ -2289,22 +2324,26 @@ def generate_pdf_report(results:dict, output_path:str,
             ("BOTTOMPADDING",(0,0),(-1,-1),1.5),("LEFTPADDING",(0,0),(-1,-1),0)])); return t
 
     left_rows=[[t("pdf_name",lang),full],[t("pdf_dob",lang),dob],[t("pdf_age",lang),age_s],
-               [t("pdf_sex",lang),str(pat.get("sex","—") or "—")],[t("pdf_bmi",lang),str(pat.get("bmi","—") or "—")],
-               [t("pdf_indication",lang),str(pat.get("indication","—") or "—")]]
+               [t("pdf_sex",lang),str(_leeg(pat, "sex") or "—")],[t("pdf_bmi",lang),str(_leeg(pat, "bmi") or "—")],
+               [t("pdf_indication",lang),str(_leeg(pat, "indication") or "—")]]
     _ess_raw = pat.get("ess")
     _ess_str = f"{_ess_raw}/24" if _ess_raw not in (None, "", "—") else "—"
-    right_rows=[[t("pdf_patient_id",lang),str(pat.get("patient_id","—") or "—")],
+    right_rows=[[t("pdf_patient_id",lang),str(_leeg(pat, "patient_id") or "—")],
                 # "Opnamedatum" toonde `analysis_timestamp` — de datum waarop
                 # de ANALYSE draaide. Twee runs van dezelfde nacht kregen
                 # daardoor twee verschillende "opnamedatums", en een heranalyse
                 # verzette de datum van een onderzoek dat maanden eerder
                 # plaatsvond. De echte opnamestart staat in `recording_start`.
-                [t("pdf_rec_date",lang), _recording_date(meta)],
+                # Zonder `recording_start` (polygrafie van vóór 0.40.3): de datum uit de
+                # EDF-kop, die verderop in dit verslag al als opnamedatum staat.
+                [t("pdf_rec_date",lang), _recording_date(
+                    meta, dash=str(((pneumo.get("meta") or {}).get("patient_info") or {})
+                                   .get("recording_date") or "—"))],
                 [t("pdf_duration",lang),_v(meta,"duration_min",fmt="{:.0f}")+" min"],
-                [t("pdf_scorer",lang),str(pat.get("scorer","—") or "—")],
+                [t("pdf_scorer",lang),str(_leeg(pat, "scorer") or "—")],
                 [t("pdf_institution",lang),str(pat.get("institution",site.get("name","")) or "")],
                 ["ESS", _ess_str],
-                [t("pdf_referring",lang),str(pat.get("referring_physician","—") or "—")]]
+                [t("pdf_referring",lang),str(_leeg(pat, "referring_physician") or "—")]]
 
     pt=Table([[_pm(left_rows),_pm(right_rows)]],colWidths=[CW/2,CW/2])
     pt.setStyle(TableStyle([("BOX",(0,0),(-1,-1),0.5,GRID),
@@ -2383,7 +2422,7 @@ def generate_pdf_report(results:dict, output_path:str,
             (f"{_rec_min:.0f}" if isinstance(_rec_min, (int, float)) else "—",
              t("pdf_rec_time", lang), "min", NAVY),
             (f"{_den_h:.1f}" if isinstance(_den_h, (int, float)) else "—",
-             t("pdf_rei_denominator", lang), "u", NAVY),
+             t("pdf_rei_denominator", lang), ("u" if lang == "nl" else "h"), NAVY),
         ])); sp(0.15)
         # v0.39.0: het analysevenster (psgscoring 0.37.0) hoort naast de noemer te staan,
         # anders is "7,4 u" op een opname van 10 u onverklaard.
@@ -2543,7 +2582,9 @@ def generate_pdf_report(results:dict, output_path:str,
     # Bereken gedeelde tijdsduur (uren) voor alle grafieken
     timeline = timeline_of(results)
     n_epochs = len(timeline) if timeline else 0
-    dur_h = n_epochs * 30 / 3600 if n_epochs > 0 else float(meta.get("duration_min", 480)) / 60
+    # Zonder tijdlijn (polygrafie) volgt de as de opnameduur. Tot 0.40.2 viel ze dan terug op
+    # acht uur, en wat later in de nacht gebeurde stond niet op het overzicht.
+    dur_h = n_epochs * 30 / 3600 if n_epochs > 0 else float(meta.get("duration_min") or 480) / 60
 
     # Split-night: waar begint het tweede deel? Elk paneel hieronder krijgt
     # dezelfde markering, zodat de saturatiecurve en de stadia niet los van
@@ -2738,7 +2779,7 @@ def generate_pdf_report(results:dict, output_path:str,
             # YASA-veldnamen vallen door.
             story.append(_tbl([t("pdf_channel",lang)]+[t(k.replace("_"," ").capitalize(), lang) for k in keys],rows))
       else:
-        story.append(Paragraph(f"{t('pdf_not_available', lang)}: {spd.get('error','—')}",styles["SM"]))
+        story.append(Paragraph(f"{t('pdf_not_available', lang)}: {_leeg(spd, 'error')}",styles["SM"]))
       sp(0.12)
 
       # ── 4. SLOW WAVES ──────────────────────────────────────────
@@ -2753,7 +2794,7 @@ def generate_pdf_report(results:dict, output_path:str,
             rows=[[_detector_row_label(s)]+[_rnd(s.get(k)) for k in keys] for s in summ]
             story.append(_tbl([t("pdf_channel",lang)]+[t(k.replace("_"," ").capitalize(), lang) for k in keys],rows))
       else:
-        story.append(Paragraph(f"{t('pdf_not_available', lang)}: {sw.get('error','—')}",styles["SM"]))
+        story.append(Paragraph(f"{t('pdf_not_available', lang)}: {_leeg(sw, 'error')}",styles["SM"]))
       sp(0.12)
 
       # ── 5. REM ─────────────────────────────────────────────────
@@ -2762,10 +2803,10 @@ def generate_pdf_report(results:dict, output_path:str,
       if rem.get("success"):
         rs=rem.get("summary",{})
         story.append(_kpi([
-            (str(rs.get("n_rem_periods","—")),t("pdf_rem_periods",lang),"",NAVY),
-            (str(rs.get("rem_duration_min","—")),t("pdf_rem_dur",lang),"min",NAVY),
-            (str(rs.get("mean_rem_period_min","—")),t("pdf_mean_period",lang),"min",NAVY),
-            (str(rs.get("longest_rem_period_min","—")),t("pdf_longest",lang),"min",NAVY),
+            (str(_leeg(rs, "n_rem_periods")),t("pdf_rem_periods",lang),"",NAVY),
+            (str(_leeg(rs, "rem_duration_min")),t("pdf_rem_dur",lang),"min",NAVY),
+            (str(_leeg(rs, "mean_rem_period_min")),t("pdf_mean_period",lang),"min",NAVY),
+            (str(_leeg(rs, "longest_rem_period_min")),t("pdf_longest",lang),"min",NAVY),
         ]))
         # De vier tegels dragen twee definities: `rem_duration_min` telt
         # R-epochs, een periode is een spanne die korte onderbrekingen
@@ -2782,7 +2823,7 @@ def generate_pdf_report(results:dict, output_path:str,
         except (TypeError, ValueError):
             pass
       else:
-        story.append(Paragraph(f"{t('pdf_not_available', lang)}: {rem.get('error','—')}",styles["SM"]))
+        story.append(Paragraph(f"{t('pdf_not_available', lang)}: {_leeg(rem, 'error')}",styles["SM"]))
       sp(0.12)
 
       # ── 6. BANDVERMOGEN ────────────────────────────────────────
@@ -2795,7 +2836,7 @@ def generate_pdf_report(results:dict, output_path:str,
               for st,bd in ps.items()]
         story.append(_tbl([t("pdf_phase",lang)]+[b.capitalize() for b in bands],rows,[2.5,3,3,3,2.5,3]))
       else:
-        story.append(Paragraph(f"{t('pdf_not_available', lang)}: {bp.get('error','—')}",styles["SM"]))
+        story.append(Paragraph(f"{t('pdf_not_available', lang)}: {_leeg(bp, 'error')}",styles["SM"]))
       sp(0.12)
 
       # ── 7. ARTEFACTEN ──────────────────────────────────────────
@@ -2810,7 +2851,7 @@ def generate_pdf_report(results:dict, output_path:str,
                 pct=pct),
             styles["B"]))
       else:
-        story.append(Paragraph(f"{t('pdf_not_available', lang)}: {art.get('error','—')}",styles["SM"]))
+        story.append(Paragraph(f"{t('pdf_not_available', lang)}: {_leeg(art, 'error')}",styles["SM"]))
       sp(0.15)
     # ── END polygraphy skip ──────────────────────────────────────
 
@@ -2907,7 +2948,7 @@ def generate_pdf_report(results:dict, output_path:str,
 
             sq_rows = []
             for ch_name, ch_info in sorted(sq_channels.items()):
-                g = ch_info.get("quality_grade", ch_info.get("quality", "—"))
+                g = ch_info.get("quality_grade", _leeg(ch_info, "quality"))
                 g_clr = {"good":"#27ae60","acceptable":"#e67e22","poor":"#e74c3c"}.get(g,"#888")
                 sq_rows.append([
                     ch_name,
@@ -2939,6 +2980,7 @@ def generate_pdf_report(results:dict, output_path:str,
     # ── 8. RESPIRATOIR ─────────────────────────────────────────
     resp=pneumo.get("respiratory",{})
     story.append(_hdr(t("rpt_sec8", lang))); sp(0.15)
+    _ahi_ontbreekt = bool(resp.get("success") and rsum) and _f(rsum, "ahi_total") is None
     if resp.get("success") and rsum:
         ahi   = _f(rsum, "ahi_total") or 0
         oahi  = _f(rsum, "oahi")      or 0
@@ -2948,7 +2990,11 @@ def generate_pdf_report(results:dict, output_path:str,
         sev   = _sev_with_syndrome(ahi, rsum, lang);  osev = _sev(oahi, lang);  clr = _sev_clr(ahi)
         # v0.8.22: Labels per studietype
         _ahi_lbl = "REI" if is_polygraphy else (f"{t('pdf_residual',lang)} AHI" if is_titration else "AHI")
-        _oahi_lbl = "REI" if is_polygraphy else (f"{t('pdf_residual',lang)} OAHI" if is_titration else "OAHI")
+        # Bij polygrafie heetten beide getallen "REI": twee verschillende indexen onder één naam.
+        _oahi_lbl = (t("pdf_obstructive_rei", lang) if is_polygraphy else "OAHI")
+        if is_titration:
+            _ahi_lbl = f"{t('pdf_residual',lang)} {'REI' if is_polygraphy else 'AHI'}"
+            _oahi_lbl = f"{t('pdf_residual',lang)} {_oahi_lbl}"
         _therapy_note = f"  [{t('pdf_therapy',lang)}: {therapy_label}]" if is_titration else ""
         # Split-night: het ernstlabel achter de nacht-AHI classificeert een
         # gemiddelde van twee onvergelijkbare helften. Het getal blijft (AASM
@@ -2980,6 +3026,13 @@ def generate_pdf_report(results:dict, output_path:str,
             therapy_note=_therapy_note,
             prof_lbl=_prof_lbl)
         clr = _sev_clr(_clr_val)
+        if _ahi_ontbreekt:
+            # Geen getal, dus ook geen ernstklasse en geen ernstkleur.
+            _reden = rsum.get("index_unavailable_reason")
+            _bar_txt = (t("pdf_index_unavailable", lang).format(idx=_ahi_lbl)
+                        + (f" — {_reden}" if _reden else "")
+                        + f"   |   Profile: {_prof_lbl}")
+            clr = GR
         ab = Table([[Paragraph(
             _bar_txt,
             ParagraphStyle("AB", fontName="Helvetica-Bold", fontSize=9,
@@ -3152,7 +3205,7 @@ def generate_pdf_report(results:dict, output_path:str,
 
         conf_rows.append(
             [t("pdf_ah_total", lang),
-             str(rsum.get("n_ah_total","—")),
+             str(_leeg(rsum, "n_ah_total")),
              _v(rsum,"ahi_total",fmt="{:.1f}"),
              "", "", "", ""] + (["", "", ""] if _show_corrob else []))
         _w = ([3.4,1.0,1.1,1.2,1.4,1.4,1.2,1.3,1.5,1.4] if _show_corrob
@@ -3195,8 +3248,13 @@ def generate_pdf_report(results:dict, output_path:str,
 
         # ── v0.8.22: RERA, RDI, REM/NREM AHI ──────────────────────────
         rera_n   = rsum.get("n_rera", 0) or 0
-        rera_idx = rsum.get("rera_index", 0) or 0
-        rdi_val  = rsum.get("rdi", 0) or 0
+        rera_idx = rsum.get("rera_index")
+        rdi_val  = rsum.get("rdi")
+        if not _ahi_ontbreekt:
+            # Oudere resultaten dragen deze velden niet; daar blijft de vroegere nul staan.
+            rera_idx = rera_idx or 0
+            rdi_val = rdi_val or 0
+        _idx_txt = lambda w: f"{w:.1f} {_UH}" if w is not None else "—"  # noqa: E731
         # Eén bron. psgscoring levert deze grootheid twee keer: `ahi_rem` uit
         # respiratory.py (via is_rem(), en het enige paar dat `ahi_rem_reliable`
         # draagt) en `rem_ahi` uit pipeline.py (via stage == "R", een eigen
@@ -3352,11 +3410,15 @@ def generate_pdf_report(results:dict, output_path:str,
         ext_rows = [
             [t("pdf_rera_amp_arousal", lang),  str(n_rera_fri), _idx(n_rera_fri)],
             [t("pdf_rera_flat_arousal", lang), str(n_rera_flat), _idx(n_rera_flat)],
-            [t("pdf_rera_total", lang),  str(rera_n), f"{rera_idx:.1f} {_UH}"],
+            [t("pdf_rera_total", lang),  str(rera_n), _idx_txt(rera_idx)],
             [t("pdf_fri_no_criteria", lang), str(n_fri_pure),
              f"{_fri_i:.1f} {_UH}" if _fri_i is not None else "—"],
-            [t("pdf_rdi_formula", lang),          "", f"{rdi_val:.1f} {_UH}"],
+            [t("pdf_rdi_formula", lang),          "", _idx_txt(rdi_val)],
         ]
+        if is_polygraphy:
+            # Een RERA vraagt een arousal en dus een EEG. Zonder EEG is "0 RERA's" en een RDI
+            # geen meting maar een lege plek; alleen de flowbeperking is hier gemeten.
+            ext_rows = [ext_rows[3]]
         story.append(KeepTogether([_tbl(
             [t("pdf_param",lang), "n", "Index"],
             ext_rows,
@@ -3521,11 +3583,14 @@ def generate_pdf_report(results:dict, output_path:str,
         _rem_cav = rem_ahi_caveat(rsum, lang)
         story.append(KeepTogether([_tbl(
             [t("pdf_param", lang), t("pdf_value", lang), ""],
-            [["AHI REM",   _v(rsum,"ahi_rem",fmt="{:.1f}"),
-              (_rem_cav or "")],
-             ["AHI NREM",  _v(rsum,"ahi_nrem",fmt="{:.1f}"), ""],
-             [t("pdf_avg_apnea_dur", lang), f"{rsum.get('avg_apnea_dur_s','—')} s", ""],
-             [t("pdf_max_apnea_dur", lang),  f"{rsum.get('max_apnea_dur_s','—')} s", ""],
+            [*([] if is_polygraphy else [   # geen staging, dus geen REM/NREM-index
+              ["AHI REM",   _v(rsum,"ahi_rem",fmt="{:.1f}"),
+               (_rem_cav or "")],
+              ["AHI NREM",  _v(rsum,"ahi_nrem",fmt="{:.1f}"), ""]]),
+             [t("pdf_avg_apnea_dur", lang), f"{_leeg(rsum, 'avg_apnea_dur_s')} s", ""],
+             [t("pdf_max_apnea_dur", lang),
+              (f"{_leeg(rsum, 'max_apnea_dur_s')} s"
+               if rsum.get("avg_apnea_dur_s") is not None else "— s"), ""],
             ], [8, 4, 5])])); sp(0.1)
         # AHI REM/NREM zijn nachtwaarden — op een split-night geen diagnose.
         if _split_confounded(pneumo):
@@ -3554,7 +3619,7 @@ def generate_pdf_report(results:dict, output_path:str,
             # v0.15.0 (B6): arousal aetiology as per-hour indices (AASM V.A Note 4)
             _ar_rows = [
                 [t("pdf_arousal_index", lang),
-                 f"{asum.get('arousal_index','—')} {_UH}  ({t('pdf_arousal_ref', lang)})"],
+                 f"{_leeg(asum, 'arousal_index')} {_UH}  ({t('pdf_arousal_ref', lang)})"],
             ]
             if asum.get("respiratory_arousal_index") is not None:
                 _ar_rows.append([t("pdf_resp_arousal_index", lang),
@@ -3566,8 +3631,8 @@ def generate_pdf_report(results:dict, output_path:str,
                 _ar_rows.append([t("pdf_plm_arousal_index", lang),
                                  f"{asum.get('plm_arousal_index')} {_UH}"])
             _ar_rows += [
-                [t("pdf_resp_arousals",lang),    str(asum.get("n_respiratory_arousals","—"))],
-                [t("pdf_spont_arousals",lang),        str(asum.get("n_spontaneous_arousals","—"))],
+                [t("pdf_resp_arousals",lang),    str(_leeg(asum, "n_respiratory_arousals"))],
+                [t("pdf_spont_arousals",lang),        str(_leeg(asum, "n_spontaneous_arousals"))],
             ]
             # RERA's, RERA-index en RDI stonden hier ook — uit de
             # arousal-module, die ze onafhankelijk van de respiratoire
@@ -3588,7 +3653,7 @@ def generate_pdf_report(results:dict, output_path:str,
                     f"<i>{t('pdf_arousal_sum_note', lang)}</i>",
                     styles["SM"])); sp(0.1)
     else:
-        story.append(Paragraph(f"{t('pdf_not_available', lang)}: {resp.get('error','—')}",styles["SM"]))
+        story.append(Paragraph(f"{t('pdf_not_available', lang)}: {_leeg(resp, 'error')}",styles["SM"]))
     sp(0.12)
 
     # ── 8c. Breath-by-breath analyse ───────────────────────────
@@ -3598,9 +3663,9 @@ def generate_pdf_report(results:dict, output_path:str,
 
         if not bb.get("fallback"):
             rows = [
-                [t("pdf_detected_breaths", lang),  str(bb.get("n_breaths", "—"))],
-                [t("pdf_bb_apneas", lang),     str(bb.get("n_bb_apneas", "—"))],
-                [t("pdf_bb_hypopneas", lang),  str(bb.get("n_bb_hypopneas", "—"))],
+                [t("pdf_detected_breaths", lang),  str(_leeg(bb, "n_breaths"))],
+                [t("pdf_bb_apneas", lang),     str(_leeg(bb, "n_bb_apneas"))],
+                [t("pdf_bb_hypopneas", lang),  str(_leeg(bb, "n_bb_hypopneas"))],
             ]
             if bb.get("avg_flattening") is not None:
                 flat_val = bb["avg_flattening"]
@@ -3878,13 +3943,13 @@ def generate_pdf_report(results:dict, output_path:str,
                        str(_hbox_val) + " %·min" + _UH, ""]]
                      if _getal(_hbox_val) else [])
         story.append(_tbl([t("pdf_param",lang),t("pdf_value",lang),"Ref"],[
-            [t('pdf_mean_spo2', lang),  f"{ss.get('mean_spo2', ss.get('avg_spo2','—'))} %", "≥ 95%"],
-            [t('pdf_baseline_spo2', lang),    f"{ss.get('baseline_spo2','—')} %",  ""],
-            [t('pdf_min_spo2', lang),   f"{ss.get('min_spo2','—')} %",  ""],
+            [t('pdf_mean_spo2', lang),  f"{ss.get('mean_spo2', _leeg(ss, 'avg_spo2'))} %", "≥ 95%"],
+            [t('pdf_baseline_spo2', lang),    f"{_leeg(ss, 'baseline_spo2')} %",  ""],
+            [t('pdf_min_spo2', lang),   f"{_leeg(ss, 'min_spo2')} %",  ""],
             *_ev_nadir_row,
-            [t("pdf_time_below90",lang),       f"{ss.get('pct_below_90','—')} %","< 1%"],
-            ["ODI 3%",           f"{ss.get('odi_3pct','—')} {_UH}",    f"< 5{_UH}"],
-            ["ODI 4%",           f"{ss.get('odi_4pct','—')} {_UH}",    f"< 5{_UH}"],
+            [t("pdf_time_below90",lang),       f"{_leeg(ss, 'pct_below_90')} %","< 1%"],
+            ["ODI 3%",           f"{_leeg(ss, 'odi_3pct')} {_UH}",    f"< 5{_UH}"],
+            ["ODI 4%",           f"{_leeg(ss, 'odi_4pct')} {_UH}",    f"< 5{_UH}"],
             # De referentiewaarde "< 20" komt uit Azarbarzin et al. (Eur Heart
             # J 2019) en geldt voor DIE definitie: basislijn = maximum SpO2 in
             # de 100 s vóór het eventeinde, oppervlakte over een uit het
@@ -3960,7 +4025,8 @@ def generate_pdf_report(results:dict, output_path:str,
 
     # ── Ernstfiguur AHI × hypoxic burden (alleen met een referentiewolk) ──
     try:
-        for _fl in _severity_figure_flowables(pneumo, lang, study_type=study_type):
+        for _fl in _severity_figure_flowables(pneumo, lang, study_type=study_type,
+                                                  is_polygraphy=is_polygraphy):
             story.append(_fl)
     except Exception:
         logger.warning("ernstfiguur overgeslagen", exc_info=True)
@@ -3987,11 +4053,11 @@ def generate_pdf_report(results:dict, output_path:str,
         if _sev_txt == f"plm_severity_{_sev_raw}":
             _sev_txt = _sev_raw
         story.append(_tbl([t("pdf_param",lang),t("pdf_value",lang)],[
-            [t("pdf_total_lms",lang),                 str(ps.get("n_lm_total","—"))],
-            [t('pdf_lms_sleep', lang),          str(ps.get("n_lm_sleep","—"))],
-            [t('pdf_resp_assoc', lang), str(ps.get("n_resp_associated","—"))],
-            [t("pdf_plms_series",lang),           str(ps.get("n_plm","—"))],
-            [t("pdf_plm_series",lang),                 str(ps.get("n_plm_series","—"))],
+            [t("pdf_total_lms",lang),                 str(_leeg(ps, "n_lm_total"))],
+            [t('pdf_lms_sleep', lang),          str(_leeg(ps, "n_lm_sleep"))],
+            [t('pdf_resp_assoc', lang), str(_leeg(ps, "n_resp_associated"))],
+            [t("pdf_plms_series",lang),           str(_leeg(ps, "n_plm"))],
+            [t("pdf_plm_series",lang),                 str(_leeg(ps, "n_plm_series"))],
             ["PLMI",                       f"{plmi:.1f} {_UH}  —  {_sev_txt}"
              if _sev_txt else f"{plmi:.1f} {_UH}"],
         ],[9,8])); sp(0.1)
@@ -4002,9 +4068,9 @@ def generate_pdf_report(results:dict, output_path:str,
     story.append(_hdr(t("rpt_sec10b", lang))); sp(0.1)
     if snore.get("success") and snore_s:
         story.append(_tbl([t("pdf_param", lang), t("pdf_value", lang)], [
-            [t("pdf_snore_min", lang),     f"{snore_s.get('snore_min', '—')} min"],
-            [t("pdf_snore_pct", lang),     f"{snore_s.get('snore_pct_tst', '—')} %"],
-            [t("pdf_snore_index", lang),   f"{snore_s.get('snore_index', '—')} {_UH}"],
+            [t("pdf_snore_min", lang),     f"{_leeg(snore_s, 'snore_min')} min"],
+            [t("pdf_snore_pct", lang),     f"{_leeg(snore_s, 'snore_pct_tst')} %"],
+            [t("pdf_snore_index", lang),   f"{_leeg(snore_s, 'snore_index')} {_UH}"],
         ], [9, 8])); sp(0.1)
     else:
         story.append(Paragraph(
@@ -4041,17 +4107,17 @@ def generate_pdf_report(results:dict, output_path:str,
         # het was.
         _hr_ok = _hr_sum.get("hr_reliable", True)
         _hr_data = [
-            [t('pdf_mean_hr', lang),    f"{_hr_sum.get('avg_hr', '—')} bpm",  "60–100"],
+            [t('pdf_mean_hr', lang),    f"{_leeg(_hr_sum, 'avg_hr')} bpm",  "60–100"],
         ]
         if _hr_ok:
             _hr_data += [
-                [t('pdf_min_hr', lang), f"{_hr_sum.get('min_hr', '—')} bpm", ""],
-                [t('pdf_max_hr', lang), f"{_hr_sum.get('max_hr', '—')} bpm", ""],
+                [t('pdf_min_hr', lang), f"{_leeg(_hr_sum, 'min_hr')} bpm", ""],
+                [t('pdf_max_hr', lang), f"{_leeg(_hr_sum, 'max_hr')} bpm", ""],
             ]
         else:
             _hr_data += [
-                [t('pdf_hr_p1', lang),  f"{_hr_sum.get('hr_p1', '—')} bpm", ""],
-                [t('pdf_hr_p99', lang), f"{_hr_sum.get('hr_p99', '—')} bpm", ""],
+                [t('pdf_hr_p1', lang),  f"{_leeg(_hr_sum, 'hr_p1')} bpm", ""],
+                [t('pdf_hr_p99', lang), f"{_leeg(_hr_sum, 'hr_p99')} bpm", ""],
             ]
         if _hr_sum.get("bradycardia_episodes"):
             _hr_data.append([t('pdf_bradycardia', lang), str(_hr_sum["bradycardia_episodes"]), ""])
@@ -4073,8 +4139,8 @@ def generate_pdf_report(results:dict, output_path:str,
     ahi = float(rsum.get("ahi_total", 0) or 0)
     oahi = float(rsum.get("oahi", 0) or 0)
     sev = rsum.get("severity", "unknown")
-    spo2_min_v = ss.get("min_spo2", "—") if spo2.get("success") else "—"
-    spo2_pct_v = ss.get("pct_below_90", "—") if spo2.get("success") else "—"
+    spo2_min_v = _leeg(ss, "min_spo2") if spo2.get("success") else "—"
+    spo2_pct_v = _leeg(ss, "pct_below_90") if spo2.get("success") else "—"
     plmi_v = float(ps.get("plm_index", 0) or 0) if plm.get("success") else 0
     ai_v = float(asum.get("arousal_index", 0) or 0) if pneumo.get("arousal", {}).get("success") else 0
     se_v = float(str(stats.get("SE", 0) or 0).replace("%", ""))
@@ -4100,7 +4166,10 @@ def generate_pdf_report(results:dict, output_path:str,
             f"<i>{t('concl_empty', lang)}</i>", styles["SM"]))
 
     # v0.15.0 (B1): auto-generated descriptive impression (informational only)
-    _auto = _auto_conclusion(rsum, pneumo, ss, lang)
+    _concl_lbl = "REI" if is_polygraphy else "AHI"
+    if is_titration:
+        _concl_lbl = f"{t('pdf_residual', lang)} {_concl_lbl}"
+    _auto = _auto_conclusion(rsum, pneumo, ss, lang, index_label=_concl_lbl)
     if _auto:
         _auto_cells = [
             [Paragraph(f"<b>{t('pdf_concl_auto_hdr', lang)}</b>", ParagraphStyle(
@@ -4128,8 +4197,8 @@ def generate_pdf_report(results:dict, output_path:str,
     # Bewust de ANALYSEDATUM: dit is het handtekeningblok, en het label is
     # "Datum" — de dag waarop dit rapport is opgemaakt. De opnamedatum staat
     # bovenaan en komt uit `recording_start`; zie _recording_date().
-    report_date=(meta.get("analysis_timestamp","—") or "—")[:10]
-    scorer=str(pat.get("scorer","—") or "—")
+    report_date=(_leeg(meta, "analysis_timestamp") or "—")[:10]
+    scorer=str(_leeg(pat, "scorer") or "—")
     sig=Table([[Paragraph(f"<b>{t('pdf_scorer',lang)}</b> {scorer}",styles["B"]),
                 Paragraph(f"<b>{t('physician',lang)}:</b> _________________________",styles["B"]),
                 Paragraph(f"<b>{t('date',lang)}:</b> {report_date}",styles["B"])]],

@@ -1,3 +1,77 @@
+# v0.40.3 — 2026-12-03 — codecontrole: polygrafie krijgt de juiste vorm, een ontbrekende waarde wordt geen nul, de editor vervangt de samenvatting niet meer
+
+**Geen wijziging aan psgscoring (pin blijft 0.40.1); de scoring is ongewijzigd.** Wat het
+verslag toont verandert waar het tot nu iets fouts of niets toonde. Aanleiding: twee fouten in
+de workerlog bij de heranalyse van vier polygrafieën, gevolgd door een codecontrole.
+
+**EDF+-export.**
+- De controle na het schrijven las het versieveld (bij EDF en EDF+ altijd "0") in plaats van
+  het reserved-veld en keurde elk geldig bestand af. Op productie hadden alle 337 analyses een
+  geldig gescoord bestand en meldden ze allemaal een mislukte export; daarna las MNE de hele
+  opname opnieuw in en schreef de edfio-route duizenden waarschuwingen.
+- Elke route schrijft naar een tijdelijk bestand; een mislukte export laat niets achter.
+- Een 24-bits BDF-bron geeft BDF+ (download met extensie `.bdf`) in plaats van een onleesbaar
+  bestand; de edfio-route weigert een BDF.
+- Het gescoorde bestand van een polygrafie draagt geen "Sleep stage N2" meer, alleen
+  "Outside analysis window".
+- De download maakt een bestand dat ouder is dan de resultaten opnieuw.
+
+**Polygrafie.**
+- De worker schrijft nu `meta` en de EEG-blokken als "niet uitgevoerd"
+  (`result_shape.normalize_results`); de lezers vullen oudere resultaten aan. De
+  resultatenpagina gaf een foutpagina, het verslag had geen duur en geen opnamedatum en tekende
+  het overzicht op een vaste as van acht uur.
+- De obstructieve index heet "obstructieve REI"; de conclusie zegt REI; RERA, RDI en de AHI
+  in REM/NREM staan niet meer op een polygrafieverslag.
+- Een polygrafie zonder herkend ademhalingskanaal meldt wat er ontbreekt.
+- De FHIR-export codeert een polygrafie niet meer als polysomnografie en stuurt geen
+  slaapstadia mee.
+- De signaalkwaliteitscheck wordt overgeslagen zonder foutmelding, en rekent bij een PSG in
+  microvolt (ze noemde elk normaal EEG onbruikbaar).
+- Het laatste epoch van een opname van een geheel aantal epochs valt niet meer weg.
+
+**Een ontbrekende waarde is geen nul.**
+- Een AHI die niet berekend kon worden (noemer nul, mislukte ademhalingsstap) gaf in sectie 8
+  "AHI = 0.0 → Normaal" en in de conclusie "Geen significante slaapapneu". Nu: "niet berekend"
+  met de reden, geen ernstklasse; ook het conclusievoorstel in de webapp stelt dan geen normaal
+  onderzoek voor, en een polygrafie krijgt geen "aanwijzingen voor insomnie".
+- "None s", "None min" en "None /u" worden een streepje.
+- Een mislukte staging of een nacht die volledig waak is, wordt nog steeds als N2 behandeld,
+  maar met een blokkerende waarschuwing op het verslag.
+
+**Event-editor en correcties.**
+- Opslaan in de event-editor verving de hele ademhalingssamenvatting (AHI = alle events gedeeld
+  door de TST, bij polygrafie door één uur; `ahi_rem`, fenotypes en noemer weg). Nu telt alleen
+  het verschil met de eventlijst van de analyse, gedeeld door de noemer van de bibliotheek; de
+  oorspronkelijke samenvatting blijft bewaard en het verslag vermeldt de correctie.
+- Na een hypnogramcorrectie zegt het verslag dat de indexen op het oorspronkelijke hypnogram
+  berekend zijn (ze worden niet herberekend), en het gescoorde EDF+ wordt opnieuw gemaakt.
+- Een opnieuw gemaakt verslag houdt de taal van de analyse (`report_language`).
+- Mislukt het opnieuw maken, dan volgt een fout in plaats van het oude bestand.
+
+**Rechten.**
+- Verwijderen en archiveren: alleen eigenaar, sitebeheerder en beheerder. Het vrije tekstveld
+  `scorer` gaf dat recht ook, en iedereen met inzage kon het invullen.
+- De bulkroute weigert een job-id met jokertekens; een beheerder kon met `*` de uploadmap wissen.
+
+**Overig.**
+- Excel: stadia in procenten (stond in minuten onder een procentlabel), niet-uitgevoerde
+  analyses heten zo, nieuw blad Ademhaling.
+- De ernstfiguur staat alleen nog op een diagnostische PSG (niet bij polygrafie of split-night).
+- Een titratieverslag zegt "Residueel AHI" in de conclusie.
+- Achttien Duitse teksten rechtgezet ("Neinrmal", "Neint included"); niet nagelezen door een
+  moedertaalspreker.
+- De eventcontrole geeft het hypnogram door; de handmatige profielvergelijking krijgt de
+  kanalen van de analyse.
+
+**Niet hersteld.** Een hypnogramcorrectie herberekent de indexen niet; de slaaplatenties, de
+tabel houding × stadium en de snurkkruistabel verschijnen nog steeds niet (ze zoeken het
+hypnogram op de verkeerde plek); een polygrafie op een bestand met EEG gebruikt dat EEG voor
+arousals.
+
+**Tests.** Elf nieuwe testbestanden; alle faalden vóór de herstelling. Suite: 863 geslaagd,
+22 overgeslagen.
+
 # v0.40.2 — 2026-12-02 — polygrafie krijgt weer een verslag; ernstfiguur alleen bij diagnostische studies
 
 **Geen wijziging aan psgscoring (pin blijft 0.40.1); scoring en indices ongewijzigd.**

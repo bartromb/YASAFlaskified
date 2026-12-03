@@ -37,11 +37,9 @@ def generate_edfplus(edf_path: str, results: dict, output_path: str) -> str:
     """
     Genereer EDF+ bestand met annotaties uit analyseresultaten.
 
-    v0.8.11 FIX: pyedflib als primaire export.
-    edfio 0.4.x schrijft gewoon EDF (niet EDF+) — annotaties gaan verloren.
-    pyedflib heeft expliciete FILETYPE_EDFPLUS ondersteuning.
-
-    Strategie: pyedflib (betrouwbaar EDF+C) -> MNE fallback -> edfio (laatste keus).
+    Drie routes, in volgorde: pyedflib (kopieert kanalen en bemonstering van de bron), MNE (leest
+    de hele opname in en herbemonstert) en edfio. De eerste die een bestand met een EDF+-kop
+    oplevert wint. Mislukken ze alle drie, dan blijft er geen bestand op `output_path` liggen.
     """
     logger.info("EDF+ genereren: %s -> %s", os.path.basename(edf_path), output_path)
 
@@ -53,34 +51,65 @@ def generate_edfplus(edf_path: str, results: dict, output_path: str) -> str:
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)
 
-    # Poging 1: pyedflib (betrouwbaar EDF+C met annotaties)
-    e1 = None
-    try:
-        _export_via_pyedflib_from_file(edf_path, annotations, output_path)
-        logger.info("EDF+ opgeslagen via pyedflib: %s", output_path)
-        return output_path
-    except Exception as exc:
-        e1 = exc
-        logger.warning("pyedflib export mislukt: %s — probeer MNE fallback", exc)
+    # Elke route schrijft naar een tijdelijk bestand dat pas na de controle de plaats van het
+    # resultaat inneemt. `has_edfplus` in de webapp is `os.path.exists`: een half geschreven of
+    # verouderd bestand mag daar dus nooit blijven liggen.
+    basis, ext = os.path.splitext(output_path)
+    tmp_path = f"{basis}.part{ext or '.edf'}"
+    routes = (
+        ("pyedflib", _export_via_pyedflib_from_file),   # behoudt kanalen en bemonstering
+        ("MNE", _export_via_mne),                       # traag: leest de hele opname in
+        ("edfio", _export_via_edfio),
+    )
+    fouten = []
+    for naam, route in routes:
+        try:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+            route(edf_path, annotations, tmp_path)
+            if not _is_edfplus(tmp_path):
+                raise RuntimeError(f"{naam} schreef geen EDF+ (reserved-veld zonder 'EDF+')")
+            os.replace(tmp_path, output_path)
+            logger.info("EDF+ opgeslagen via %s: %s", naam, output_path)
+            return output_path
+        except Exception as exc:
+            fouten.append(f"{naam}: {exc}")
+            logger.warning("EDF+-export via %s mislukt: %s", naam, exc)
+        finally:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
 
-    # Poging 2: MNE (trager, preload nodig)
-    e2 = None
-    try:
-        _export_via_mne(edf_path, annotations, output_path)
-        logger.info("EDF+ opgeslagen via MNE fallback: %s", output_path)
-        return output_path
-    except Exception as exc:
-        e2 = exc
-        logger.warning("MNE fallback mislukt: %s — probeer edfio", exc)
+    if os.path.exists(output_path):
+        os.remove(output_path)
+    logger.error("Alle EDF+-exports mislukt: %s", "; ".join(fouten))
+    raise RuntimeError("EDF+ export mislukt. " + ". ".join(fouten))
 
-    # Poging 3: edfio (NB: schrijft mogelijk gewoon EDF, maar beter dan niets)
-    try:
-        _export_via_edfio(edf_path, annotations, output_path)
-        logger.info("EDF+ opgeslagen via edfio: %s (annotaties mogelijk ontbrekend)", output_path)
-        return output_path
-    except Exception as e3:
-        logger.error("Alle exports mislukt: pyedflib=%s, MNE=%s, edfio=%s", e1, e2, e3)
-        raise RuntimeError(f"EDF+ export mislukt. pyedflib: {e1}. MNE: {e2}. edfio: {e3}")
+
+def _is_edfplus(path: str) -> bool:
+    """Staat er "EDF+C" of "EDF+D" in het reserved-veld van de kop (byte 192–236)?
+
+    Het versieveld (de eerste acht bytes) is bij EDF en EDF+ allebei "0" en zegt hier niets over.
+    Tot 0.40.2 las de controle dat veld en keurde ze elk geldig EDF+-bestand af.
+    """
+    with open(path, "rb") as f:
+        kop = f.read(256)
+    return len(kop) == 256 and kop[192:197] in (b"EDF+C", b"EDF+D", b"BDF+C", b"BDF+D")
+
+
+def _is_bdf(path: str) -> bool:
+    """Een BDF begint met byte 0xFF gevolgd door "BIOSEMI"; een EDF met "0"."""
+    with open(path, "rb") as f:
+        return f.read(8) == b"\xffBIOSEMI"
+
+
+def scored_extension(path: str) -> str:
+    """Extensie waaronder het gescoorde bestand gedownload hoort te worden.
+
+    Het bestand heet op de server altijd `{job_id}_scored.edf`. Van een 24-bits BDF-bron is de
+    inhoud BDF+ (in 16-bits EDF+ zou een EEG 8 µV per stap krijgen), en een lezer die op de
+    extensie afgaat moet dat weten.
+    """
+    return ".bdf" if _is_bdf(path) else ".edf"
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -107,11 +136,26 @@ def _collect_annotations(results: dict) -> list[dict]:
         "N2": "Sleep stage N2", "N3": "Sleep stage N3",
         "R": "Sleep stage R",
     }
-    for i, stage in enumerate(hypno):
-        annots.append({
-            "onset": i * 30.0, "duration": 30.0,
-            "description": stage_labels.get(stage, f"Sleep stage {stage}"),
-        })
+    if results.get("is_polygraphy"):
+        # Geen EEG, dus geen staging: dit hypnogram is het analysevenster ("N2" erbinnen, "W"
+        # erbuiten). Als "Sleep stage N2" zou een viewer het als gescoorde slaap tonen. Wat hier
+        # wél informatie is: welke stukken buiten de analyse vielen.
+        start = None
+        for i, stage in enumerate(list(hypno) + ["N2"]):
+            if stage == "W" and start is None:
+                start = i
+            elif stage != "W" and start is not None:
+                annots.append({
+                    "onset": start * 30.0, "duration": (i - start) * 30.0,
+                    "description": "Outside analysis window",
+                })
+                start = None
+    else:
+        for i, stage in enumerate(hypno):
+            annots.append({
+                "onset": i * 30.0, "duration": 30.0,
+                "description": stage_labels.get(stage, f"Sleep stage {stage}"),
+            })
 
     # 2. Respiratoire events
     type_labels = {
@@ -196,115 +240,37 @@ def _collect_annotations(results: dict) -> list[dict]:
 # ═══════════════════════════════════════════════════════════════
 
 def _export_via_edfio(edf_path: str, annotations: list[dict], output_path: str):
-    """Exporteer EDF+ via edfio met correcte physical dimensions."""
+    """Laatste terugval: edfio leest de bron en schrijft ze terug als EDF+C met annotaties.
+
+    De signalen gaan ongewijzigd mee. edfio schrijft alleen EDF+ als de annotaties aan de
+    constructor worden meegegeven; `append_annotation` en `set_filetype`, waar deze route tot
+    0.40.2 op rekende, bestaan in edfio 0.4 niet.
+    """
     import edfio
 
+    if _is_bdf(edf_path):
+        # edfio leest de 24-bits samples als 16-bits en schrijft dan ruis met een geldige kop.
+        raise RuntimeError("edfio kan een BDF-bron niet lezen")
+
     original = edfio.read_edf(edf_path)
-
-    new_signals = []
-    for sig in original.signals:
-        kwargs = {
-            "data": sig.data.copy(),
-            "sampling_frequency": sig.sampling_frequency,
-            "label": sig.label,
-        }
-
-        # Physical dimension — veilig kopiëren
+    kop = {}
+    for attr in ("patient", "recording", "starttime"):
         try:
-            pd_val = sig.physical_dimension
-            if pd_val is not None:
-                kwargs["physical_dimension"] = pd_val
-        except (AttributeError, Exception):
-            pass
+            kop[attr] = getattr(original, attr)
+        except Exception as e:  # noqa: BLE001 — een afwijkende kop mag de export niet stoppen
+            logger.debug("edfio: kopveld '%s' niet overgenomen: %s", attr, e)
 
-        # Kopieer optionele metadata veilig
-        for attr in ("transducer_type", "prefiltering"):
-            try:
-                val = getattr(sig, attr, None)
-                if val is not None:
-                    kwargs[attr] = val
-            except Exception:
-                pass
-
-        # Physical/digital range: gebruik originele waarden
-        # v0.8.11 FIX: apart try/except per range om crash te voorkomen
-        try:
-            kwargs["physical_range"] = (sig.physical_min, sig.physical_max)
-        except (AttributeError, Exception):
-            pass
-        try:
-            kwargs["digital_range"] = (sig.digital_min, sig.digital_max)
-        except (AttributeError, Exception):
-            pass
-
-        try:
-            new_signals.append(edfio.EdfSignal(**kwargs))
-        except Exception as e:
-            # Fallback: minimale signaal-kopie
-            logger.warning("EdfSignal fallback voor '%s': %s", sig.label, e)
-            new_signals.append(edfio.EdfSignal(
-                data=sig.data.copy(),
-                sampling_frequency=sig.sampling_frequency,
-                label=sig.label,
-            ))
-
-    edf_out = edfio.Edf(new_signals)
-
-    # v0.8.11 FIX: Forceer EDF+C (continuous) modus
-    # edfio.Edf() maakt standaard EDF, niet EDF+. Zonder dit worden
-    # annotaties opgeslagen in het object maar NIET als EDF Annotations
-    # signaalkanaal geschreven → EDFbrowser toont geen annotaties.
-    try:
-        edf_out._version = "EDF+C"
-    except (AttributeError, Exception):
-        pass
-    # Alternatieve manier voor nieuwere edfio versies
-    try:
-        if hasattr(edf_out, 'set_filetype'):
-            edf_out.set_filetype(edfio.FILETYPE_EDFPLUS)
-    except (AttributeError, Exception):
-        pass
-
-    # Kopieer header-metadata — per attribuut veilig
-    for attr in ("local_patient_identification",
-                 "local_recording_identification",
-                 "starttime", "startdate",
-                 "recording_startdate", "recording_starttime"):
-        try:
-            val = getattr(original, attr, None)
-            if val is not None:
-                setattr(edf_out, attr, val)
-        except (AttributeError, TypeError, ValueError, Exception) as e:
-            logger.debug("Header attr '%s' niet gekopieerd: %s", attr, e)
-
-    # Annotaties toevoegen
-    n_added = 0
-    for a in annotations:
-        try:
-            edf_out.append_annotation(
-                float(a["onset"]), float(a["duration"]),
-                _safe_str(a["description"]),
-            )
-            n_added += 1
-        except Exception as e:
-            if n_added == 0:
-                logger.warning("Eerste annotatie mislukt: %s", e)
-
-    logger.info("edfio: %d/%d annotaties toegevoegd", n_added, len(annotations))
-
-    if n_added == 0 and len(annotations) > 0:
-        raise RuntimeError("edfio: 0 annotaties geschreven — fallback naar MNE/pyedflib")
-
+    edf_out = edfio.Edf(
+        list(original.signals),
+        annotations=[
+            edfio.EdfAnnotation(float(a["onset"]), float(a["duration"]),
+                                _safe_str(a["description"]))
+            for a in annotations
+        ],
+        **kop,
+    )
     edf_out.write(output_path)
-
-    # v0.8.11: Verifieer dat het bestand EDF+ is (niet gewoon EDF)
-    with open(output_path, "rb") as fcheck:
-        header_8 = fcheck.read(8).decode("ascii", errors="replace").strip()
-    if "+" not in header_8:
-        logger.warning("edfio schreef EDF in plaats van EDF+ — header: '%s'. "
-                       "Fallback naar pyedflib.", header_8)
-        os.remove(output_path)
-        raise RuntimeError(f"edfio schreef EDF header '{header_8}', niet EDF+C")
+    logger.info("edfio: %d annotaties geschreven", len(annotations))
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -413,9 +379,11 @@ def _export_via_pyedflib_from_file(edf_path: str, annotations: list[dict], outpu
         n_channels = reader.signals_in_file
         logger.info("pyedflib: %d kanalen lezen uit %s", n_channels, os.path.basename(edf_path))
 
-        # Schrijf EDF+C
-        writer = pyedflib.EdfWriter(output_path, n_channels,
-                                     file_type=pyedflib.FILETYPE_EDFPLUS)
+        # Schrijf EDF+C; van een 24-bits BDF-bron BDF+C, anders past het digitale bereik niet.
+        is_bdf = reader.filetype in (pyedflib.FILETYPE_BDF, pyedflib.FILETYPE_BDFPLUS)
+        writer = pyedflib.EdfWriter(
+            output_path, n_channels,
+            file_type=pyedflib.FILETYPE_BDFPLUS if is_bdf else pyedflib.FILETYPE_EDFPLUS)
         try:
             # Kopieer header-metadata
             try:
@@ -476,6 +444,7 @@ def _export_via_pyedflib_from_file(edf_path: str, annotations: list[dict], outpu
 
             # Annotaties toevoegen
             n_added = 0
+            eerste_fout = None
             for a in annotations:
                 try:
                     writer.writeAnnotation(
@@ -484,10 +453,13 @@ def _export_via_pyedflib_from_file(edf_path: str, annotations: list[dict], outpu
                         _safe_str(a["description"]),
                     )
                     n_added += 1
-                except Exception as e:
-                    if n_added == 0:
-                        logger.warning("Eerste annotatie mislukt: %s", e)
+                except Exception as e:  # noqa: BLE001
+                    if eerste_fout is None:
+                        eerste_fout = e
 
+            if eerste_fout is not None:
+                logger.warning("pyedflib: %d van %d annotaties niet geschreven (eerste fout: %s)",
+                               len(annotations) - n_added, len(annotations), eerste_fout)
             logger.info("pyedflib: %d/%d annotaties geschreven", n_added, len(annotations))
 
         finally:
@@ -495,9 +467,5 @@ def _export_via_pyedflib_from_file(edf_path: str, annotations: list[dict], outpu
     finally:
         reader.close()
 
-    # Verifieer EDF+
-    with open(output_path, "rb") as fcheck:
-        hdr = fcheck.read(8).decode("ascii", errors="replace").strip()
-    if "+" not in hdr:
-        raise RuntimeError(f"pyedflib schreef '{hdr}' in plaats van EDF+C")
-    logger.info("EDF+C geverifieerd: header='%s'", hdr)
+    if annotations and n_added == 0:
+        raise RuntimeError(f"pyedflib schreef geen enkele van de {len(annotations)} annotaties")

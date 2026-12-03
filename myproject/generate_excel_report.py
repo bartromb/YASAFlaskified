@@ -8,6 +8,7 @@ from openpyxl import Workbook
 from openpyxl.chart import RadarChart, Reference
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from result_shape import normalize_results
 
 # ── Kleuren (hex zonder #) ──
 BG_BLAUW   = "1A3A5C"
@@ -103,6 +104,20 @@ def safe(v, decimals=2):
         return str(v)
 
 
+def _stat_unit(key: str) -> str:
+    """Eenheid van een YASA-slaapstatistiek: aandelen en efficiënties in %, de rest in minuten."""
+    if key.startswith("%") or key in ("SE", "SME"):
+        return "%"
+    return "min"
+
+
+def _aantal(blok: dict, sleutel: str, eenheid: str) -> str:
+    """"12 gedetecteerd", of "niet uitgevoerd" als de analyse niet draaide (polygrafie)."""
+    if blok.get("success") is False or blok.get("not_run"):
+        return "niet uitgevoerd"
+    return f"{blok.get(sleutel, 0)} {eenheid}"
+
+
 # ─────────────────────────────────────────────
 # SHEET 1: OVERZICHT
 # ─────────────────────────────────────────────
@@ -124,10 +139,12 @@ def build_overview(wb, results):
         ("Slaapefficiëntie (SE)",  safe(stats.get("SE")),  "%"),
         ("Slaapladentie (SOL)",   safe(stats.get("SOL")), "min"),
         ("WASO",                   safe(stats.get("WASO")),"min"),
-        ("N1 %",  safe(stats.get("N1")),  "%"),
-        ("N2 %",  safe(stats.get("N2")),  "%"),
-        ("N3 %",  safe(stats.get("N3")),  "%"),
-        ("REM %", safe(stats.get("REM")), "%"),
+        # YASA geeft "N2" in minuten en "%N2" als aandeel; tot 0.40.2 stonden hier de minuten
+        # onder een procentlabel ("N2 % = 192").
+        ("N1 %",  safe(stats.get("%N1")),  "%"),
+        ("N2 %",  safe(stats.get("%N2")),  "%"),
+        ("N3 %",  safe(stats.get("%N3")),  "%"),
+        ("REM %", safe(stats.get("%REM")), "%"),
     ]
     write_header_row(ws, start, ["Indicator", "Waarde", "Eenheid", ""], span=4)
     for i, (label, val, unit) in enumerate(kpis, start=start+1):
@@ -179,8 +196,7 @@ def build_stats_sheet(wb, results):
     write_header_row(ws, start, ["Parameter", "Waarde", "Eenheid"], span=3)
     r = start + 1
     for k, v in stats.items():
-        unit = "min" if any(x in k for x in ["TST","SOL","WASO","Lat","TRT"]) else (
-               "%" if any(x in k for x in ["SE","N1","N2","N3","REM","W"]) else "")
+        unit = _stat_unit(k)
         write_data_row(ws, r, [k, safe(v), unit])
         r += 1
     col_widths(ws, {"A": 30, "B": 14, "C": 10})
@@ -212,7 +228,7 @@ def build_hypno_sheet(wb, results):
 def build_spindles_sheet(wb, results):
     ws = wb.create_sheet("Spindels")
     sp = results.get("spindles", {})
-    start = sheet_title(ws, f"Spindle Detectie — {sp.get('total_spindles',0)} gedetecteerd", span=8)
+    start = sheet_title(ws, f"Spindle Detectie — {_aantal(sp, 'total_spindles', 'gedetecteerd')}", span=8)
 
     summary = sp.get("summary", [])
     if summary:
@@ -242,7 +258,7 @@ def build_spindles_sheet(wb, results):
 def build_sw_sheet(wb, results):
     ws = wb.create_sheet("Trage Golven")
     sw = results.get("slow_waves", {})
-    start = sheet_title(ws, f"Slow-Wave Detectie — {sw.get('total_slow_waves',0)} gedetecteerd (N3)", span=8)
+    start = sheet_title(ws, f"Slow-Wave Detectie — {_aantal(sw, 'total_slow_waves', 'gedetecteerd (N3)')}", span=8)
 
     summary = sw.get("summary", [])
     if summary:
@@ -359,7 +375,7 @@ def build_cycles_sheet(wb, results):
     ws = wb.create_sheet("Slaapcycli")
     cyc = results.get("sleep_cycles", {})
     cycles = cyc.get("cycles", [])
-    start = sheet_title(ws, f"Slaapcycli — {cyc.get('n_cycles',0)} cycli gedetecteerd", span=5)
+    start = sheet_title(ws, f"Slaapcycli — {_aantal(cyc, 'n_cycles', 'cycli gedetecteerd')}", span=5)
     write_header_row(ws, start, ["Cyclus", "Start epoch", "Eind epoch", "Duur (min)", "Stage-samenstelling"], span=5)
     for i, c in enumerate(cycles, start=start+1):
         dist = " | ".join(f"{s}: {p}%" for s, p in c.get("stage_distribution", {}).items())
@@ -376,7 +392,8 @@ def build_artifacts_sheet(wb, results):
     art = results.get("artifacts", {})
     s = art.get("summary", {})
     start = sheet_title(ws,
-        f"Artefactdetectie — {s.get('n_artifact_epochs',0)} / {s.get('n_total_epochs',0)} epochs ({s.get('artifact_percent',0)}%)",
+        ("Artefactdetectie — niet uitgevoerd" if art.get("success") is False else
+         f"Artefactdetectie — {s.get('n_artifact_epochs',0)} / {s.get('n_total_epochs',0)} epochs ({s.get('artifact_percent',0)}%)"),
         span=4)
     write_header_row(ws, start, ["Epoch", "Max amplitude (μV)", "Vlat signaal", "Hoge amplitude"], span=4)
     for i, ep in enumerate(art.get("artifact_epochs", []), start=start+1):
@@ -395,6 +412,42 @@ def build_artifacts_sheet(wb, results):
 # HOOFD GENERATOR
 # ─────────────────────────────────────────────
 
+def build_respiratory_sheet(wb, results):
+    """De ademhalingsuitslag. Tot 0.40.2 had het werkboek er geen blad voor, en was het Excel
+    van een polygrafie een leeg omhulsel."""
+    ws = wb.create_sheet("Ademhaling")
+    pneumo = results.get("pneumo") or {}
+    resp = pneumo.get("respiratory") or {}
+    rsum = resp.get("summary") or {}
+    ss = (pneumo.get("spo2") or {}).get("summary") or {}
+    index = "REI" if results.get("is_polygraphy") else "AHI"
+    start = sheet_title(ws, f"Ademhaling — {index}, events en saturatie", span=3)
+    write_header_row(ws, start, ["Parameter", "Waarde", "Eenheid"], span=3)
+    if resp.get("success") is False:
+        write_data_row(ws, start + 1, ["Ademhalingsanalyse", "niet uitgevoerd",
+                                       str(resp.get("error") or "")])
+        col_widths(ws, {"A": 34, "B": 18, "C": 40})
+        return
+    rijen = [
+        (index,                         rsum.get("ahi_total"),          "/u"),
+        ("Noemer",                      rsum.get("index_denominator_h"), "u"),
+        ("Apneus + hypopneus",          rsum.get("n_ah_total"),         "n"),
+        ("Obstructieve apneus",         rsum.get("n_obstructive"),      "n"),
+        ("Centrale apneus",             rsum.get("n_central"),          "n"),
+        ("Gemengde apneus",             rsum.get("n_mixed"),            "n"),
+        ("Hypopneus",                   rsum.get("n_hypopnea"),         "n"),
+        ("ODI 3%",                      ss.get("odi_3pct"),             "/u"),
+        ("ODI 4%",                      ss.get("odi_4pct"),             "/u"),
+        ("Gemiddelde SpO2",             ss.get("mean_spo2", ss.get("avg_spo2")), "%"),
+        ("Laagste SpO2",                ss.get("min_spo2"),             "%"),
+        ("Tijd onder 90%",              ss.get("pct_below_90"),         "%"),
+        ("Hypoxic burden",              ss.get("hypoxic_burden"),       "%·min/u"),
+    ]
+    for i, (label, waarde, eenheid) in enumerate(rijen, start=start + 1):
+        write_data_row(ws, i, [label, "—" if waarde is None else safe(waarde), eenheid])
+    col_widths(ws, {"A": 34, "B": 18, "C": 12})
+
+
 def generate_excel_report(results: dict, output_path: str) -> str:
     """
     Genereer een volledig Excel-werkboek met alle analyseresultaten.
@@ -409,9 +462,13 @@ def generate_excel_report(results: dict, output_path: str) -> str:
     str — output_path
     """
     wb = Workbook()
+    # Een polygrafie (en elk ouder resultaat) mist de EEG-blokken; zonder aanvulling stond er
+    # "0 spindels gedetecteerd" voor een analyse die niet gedraaid heeft.
+    results = normalize_results(dict(results or {}))
 
     build_overview(wb, results)
     build_stats_sheet(wb, results)
+    build_respiratory_sheet(wb, results)
     build_hypno_sheet(wb, results)
     build_spindles_sheet(wb, results)
     build_sw_sheet(wb, results)

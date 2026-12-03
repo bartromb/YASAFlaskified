@@ -33,6 +33,7 @@ from generate_excel_report import generate_excel_report
 from generate_pdf_report import generate_pdf_report
 from pneumo_analysis import detect_channels as pneumo_detect_channels
 from pneumo_analysis import run_pneumo_analysis
+from result_shape import normalize_results, report_language
 from yasa_analysis import run_full_analysis, run_sleep_staging
 
 logger = logging.getLogger("yasaflaskified.worker")
@@ -318,11 +319,16 @@ def run_analysis_job(job_id: str) -> dict:
         logger.info("[task] Geen EEG-kanaal opgegeven — als polygrafie "
                     "behandeld ondanks studietype %r", cfg.get("study_type"))
 
+    _rec_s = None
+    _staging_warning = None
     if is_polygraphy:
         _set_progress(job_id, 3, 10, "Polygrafie — geen slaapstaging...")
         # De opnameduur komt uit de EDF-header; daar is geen kanaal voor nodig.
         _hdr = read_raw_signal(edf_path, preload=False, verbose="ERROR")
-        n_epochs = int(_hdr.times[-1] // 30)
+        # n_times/sfreq is de duur; times[-1] is één sample korter en liet op een opname van
+        # een geheel aantal epochs het laatste epoch vallen.
+        _rec_s = _hdr.n_times / _hdr.info["sfreq"]
+        n_epochs = int(_rec_s // 30)
         del _hdr
         raw_staging = None
         hypno = ["N2"] * n_epochs
@@ -352,6 +358,7 @@ def run_analysis_job(job_id: str) -> dict:
         staging_result = run_sleep_staging(raw_staging, eeg_ch, eog_ch, emg_ch)
         hypno          = staging_result.get("hypnogram", [])
         staging_ok     = bool(hypno) and any(s != "W" for s in hypno)
+        _staging_warning = _staging_fallback_warning(staging_result, hypno)
 
         if staging_ok:
             logger.info("Staging OK: %d epochs — %s",
@@ -385,7 +392,18 @@ def run_analysis_job(job_id: str) -> dict:
                                  "stats": {}},
             "artifacts":        {"success": False, "artifact_epochs": []},
             "hypnogram_timeline": {"timeline": []},
+            # Zonder `meta` toonde het verslag geen opnamedatum, geen duur en geen
+            # analysedatum, en stond het overzicht op een vaste as van acht uur.
+            "meta": {
+                "eeg_channel": None, "eog_channel": None, "emg_channel": None,
+                "all_eeg_channels": [],
+                "duration_min": round((_rec_s or len(hypno) * 30) / 60, 1),
+                "recording_start": recording_start,
+                "analysis_timestamp": datetime.utcnow().isoformat(),
+            },
         }
+        yasa_results["is_polygraphy"] = True
+        normalize_results(yasa_results)
     else:
         if set(analyse_needed) == set(staging_needed):
             logger.info("Analyse-raw = staging-raw")
@@ -512,6 +530,8 @@ def run_analysis_job(job_id: str) -> dict:
 
     # Blokkerende bevindingen die de gebruiker MOET zien, niet als voetnoot.
     analysis_warnings: list[dict] = list(_channel_warnings)
+    if _staging_warning:
+        analysis_warnings.append(_staging_warning)
 
     # DC-gekoppelde opname: de signalen zijn bewerkt vóór de analyse, en dat
     # hoort de lezer te weten. Zonder die hoogdoorlaat zou ELKE sample boven
@@ -604,7 +624,7 @@ def run_analysis_job(job_id: str) -> dict:
         logger.info("[task] Arousal LGBM re-classifier ENABLED for this job")
     try:
         pneumo_results = run_pneumo_analysis(
-            raw              = raw_pneumo,
+            raw              = _require_pneumo_raw(raw_pneumo, is_polygraphy),
             hypno            = hypno,
             channel_map      = _pneumo_channel_map(pneumo_channels, emg_ch,
                                                    raw_pneumo, eog_ch=eog_ch),
@@ -635,19 +655,7 @@ def run_analysis_job(job_id: str) -> dict:
         logger.warning("Confidence review mislukt: %s", e)
         conf_review = {"n_low_confidence": 0, "pct_low_confidence": 0}
 
-    # Signaal kwaliteitscheck
-    signal_quality = {}
-    try:
-        from signal_quality import check_signal_quality
-        sq = check_signal_quality(raw_analyse)
-        signal_quality = sq
-        if sq.get("issues"):
-            logger.warning("Signaal-kwaliteitsproblemen: %s", sq["issues"])
-        else:
-            logger.info("Signaal-kwaliteit: %s (%d goed, %d matig, %d slecht)",
-                       sq["overall"], sq["n_good"], sq["n_moderate"], sq["n_poor"])
-    except Exception as e:
-        logger.warning("Signaal-kwaliteitscheck mislukt: %s", e)
+    signal_quality = _signal_quality_report(raw_analyse)
 
     # ── Stap 8: Combineer en sla op ───────────────────────────
     _set_progress(job_id, 9, 10, "Resultaten opslaan...")
@@ -674,6 +682,8 @@ def run_analysis_job(job_id: str) -> dict:
         "site_id":          cfg.get("site_id"),
         "owner_username":   cfg.get("owner_username", ""),
         "study_type":       cfg.get("study_type", "diagnostic_psg"),
+        # De taal van dit verslag; elk opnieuw gemaakt verslag neemt ze over.
+        "report_language":  cfg.get("language") or patient_info.get("lang") or "en",
     }
     result_path = os.path.join(UPLOAD_FOLDER, f"{job_id}_results.json")
     with open(result_path, "w", encoding="utf-8") as f:
@@ -775,6 +785,74 @@ def run_analysis_job(job_id: str) -> dict:
         "result_edfplus": edfplus_path,
         "errors":       errors,
     }
+
+
+def _staging_fallback_warning(staging_result: dict, hypno: list) -> dict | None:
+    """De melding bij een staging die door "alles N2" vervangen wordt, of None.
+
+    De worker vervangt een mislukte staging en een hypnogram dat volledig waak is door N2 op elk
+    epoch, zodat de ademhalingsanalyse kan draaien. Tot 0.40.2 gebeurde dat zonder een woord op
+    het verslag: TST = opnameduur, slaapefficiëntie 100 %, en een AHI over de hele opname.
+    """
+    if hypno and any(s != "W" for s in hypno):
+        return None
+    if hypno and (staging_result or {}).get("success", True):
+        return {
+            "code": "staging_all_wake", "severity": "blocking",
+            "message": ("De slaapstaging vond geen enkel slaapepoch. Om de ademhaling toch te "
+                        "kunnen analyseren is elk epoch als N2 behandeld: de slaaptijd, de "
+                        "slaapefficiëntie en de stadia in dit verslag zijn dus niet gemeten, "
+                        "en de AHI is gedeeld door de volledige opnameduur. Controleer het "
+                        "EEG-kanaal en de opname."),
+        }
+    return {
+        "code": "staging_failed", "severity": "blocking",
+        "message": ("De slaapstaging is mislukt"
+                    + (f" ({staging_result.get('error')})"
+                       if (staging_result or {}).get("error") else "")
+                    + ". Elk epoch is als N2 behandeld: de slaaptijd, de slaapefficiëntie en "
+                    "de stadia in dit verslag zijn niet gemeten, en de AHI is gedeeld door de "
+                    "volledige opnameduur."),
+    }
+
+
+def _require_pneumo_raw(raw_pneumo, is_polygraphy: bool):
+    """Geef de raw terug, of zeg wat er ontbreekt.
+
+    Bij polygrafie is er geen staging-raw om op terug te vallen. Zonder herkend
+    ademhalingskanaal kreeg de analyse `None` en strandde ze op "'NoneType' object has no
+    attribute 'ch_names'", een melding waar een gebruiker niets mee kan.
+    """
+    if raw_pneumo is None:
+        raise ValueError(
+            "Geen ademhalingskanaal gevonden in de opname"
+            + (" (polygrafie)" if is_polygraphy else "")
+            + ". Kies de flow-, effort- en SpO2-kanalen handmatig en start de analyse opnieuw.")
+    return raw_pneumo
+
+
+def _signal_quality_report(raw_analyse) -> dict:
+    """Kwaliteitscheck op de analyse-raw (EEG, EOG, EMG); leeg als die er niet is.
+
+    Bij polygrafie is er geen analyse-raw. Tot 0.40.2 kreeg de check dan `None` en logde ze op
+    elke polygrafie "Signaal-kwaliteitscheck mislukt: 'NoneType' object has no attribute
+    'ch_names'" — een foutmelding over iets dat niet fout was.
+    """
+    if raw_analyse is None:
+        logger.info("Signaal-kwaliteitscheck overgeslagen: geen EEG-analyse (polygrafie)")
+        return {}
+    try:
+        from signal_quality import check_signal_quality
+        sq = check_signal_quality(raw_analyse)
+    except Exception as e:  # noqa: BLE001 — niet-kritiek voor het verslag
+        logger.warning("Signaal-kwaliteitscheck mislukt: %s", e)
+        return {}
+    if sq.get("issues"):
+        logger.warning("Signaal-kwaliteitsproblemen: %s", sq["issues"])
+    else:
+        logger.info("Signaal-kwaliteit: %s (%d goed, %d matig, %d slecht)",
+                    sq["overall"], sq["n_good"], sq["n_moderate"], sq["n_poor"])
+    return sq
 
 
 # ─────────────────────────────────────────────
@@ -952,6 +1030,8 @@ def _collect_errors(results: dict) -> list:
     for mod in ["staging", "sleep_statistics", "spindles", "slow_waves",
                 "rem", "bandpower", "sleep_cycles", "artifacts"]:
         d = results.get(mod, {})
+        if d.get("not_run"):
+            continue            # niet uitgevoerd (polygrafie) is geen fout
         if not d.get("success", True) and d.get("error"):
             errors.append(f"{mod}: {d['error']}")
     for mod in ["respiratory", "spo2", "position", "heart_rate", "snore", "plm"]:
@@ -1082,6 +1162,10 @@ def regenerate_with_corrections(job_id: str) -> dict:
 
     import yasa
     try:
+        if results.get("is_polygraphy"):
+            # Het polygrafie-hypnogram is een analysevenster, geen staging: er vallen geen
+            # slaapstatistieken uit te berekenen.
+            raise ValueError("polygrafie — geen slaapstatistieken")
         hypno_int = yasa.hypno_str_to_int(hypno_str)
         sf_hyp    = 1 / 30
         new_stats = yasa.sleep_statistics(hypno_int, sf_hyp=sf_hyp)
@@ -1098,10 +1182,29 @@ def regenerate_with_corrections(job_id: str) -> dict:
         "timeline": [{"epoch": i, "stage": s, "onset_s": i*30}
                      for i, s in enumerate(hypno_str)]
     }
-    results["staging"]["hypnogram"]              = hypno_str
-    results["staging"]["manual_scorer"]          = scorer
-    results["staging"]["n_corrections"]          = n_changes
-    results["staging"]["is_manually_corrected"]  = True
+    # Een resultaat zonder `staging` liet de taak hier stranden, ná het opslaan van de
+    # correctie: de editor toonde dan het nieuwe hypnogram, het verslag het oude.
+    _st = results.get("staging")
+    if not isinstance(_st, dict):
+        _st = results["staging"] = {}
+    _st["hypnogram"]              = hypno_str
+    _st["manual_scorer"]          = scorer
+    _st["n_corrections"]          = n_changes
+    _st["is_manually_corrected"]  = True
+
+    # De ademhalingsanalyse is niet opnieuw gedraaid. Dat hoort op het verslag te staan: de
+    # nieuwe TST staat anders naast een AHI die door de oude slaaptijd gedeeld is.
+    _code = "hypnogram_manually_corrected"
+    _w = [w for w in (results.get("analysis_warnings") or []) if w.get("code") != _code]
+    _w.append({
+        "code": _code, "severity": "warning",
+        "message": (
+            f"Het hypnogram is manueel gecorrigeerd ({n_changes} epochs, door {scorer}). De "
+            "slaaptijd, de slaapefficiëntie en de stadia volgen de correctie. De AHI, de ODI, "
+            "de arousal-index, de PLM-index en de hypoxic burden zijn berekend op het "
+            "oorspronkelijke hypnogram en zijn niet herberekend."),
+    })
+    results["analysis_warnings"] = _w
 
     _set_progress(job_id, 3, 6, "Resultaten opslaan...")
     with open(result_path, "w") as f:
@@ -1113,7 +1216,7 @@ def regenerate_with_corrections(job_id: str) -> dict:
     try:
         pdf_path = os.path.join(UPLOAD_FOLDER, f"{job_id}_rapport.pdf")
         from generate_pdf_report import generate_pdf_report
-        _lang = results.get("patient_info", {}).get("lang") or "en"
+        _lang = report_language(results, UPLOAD_FOLDER, job_id, default="en")
         generate_pdf_report(results, pdf_path, lang=_lang)
         logger.info("PDF hergenereert (%s)", _lang)
     except Exception as e:
@@ -1127,6 +1230,19 @@ def regenerate_with_corrections(job_id: str) -> dict:
             os.path.join(UPLOAD_FOLDER, f"{job_id}_rapport.xlsx"))
     except Exception as e:
         errors.append(f"excel: {e}")
+
+    # Het gescoorde EDF+ draagt de slaapstadia als annotaties. Lukt het opnieuw maken niet
+    # (bronbestand weg), dan mag het oude niet blijven liggen: de download bood het aan als
+    # het huidige.
+    _scored = os.path.join(UPLOAD_FOLDER, f"{job_id}_scored.edf")
+    try:
+        _edf = generate_edfplus_job(job_id)
+        if _edf.get("status") != "done":
+            raise RuntimeError(_edf.get("error") or "onbekende fout")
+    except Exception as e:  # noqa: BLE001 — het EDF+ is een bijproduct, het verslag niet
+        logger.warning("EDF+ na correctie niet opnieuw gemaakt: %s", e)
+        if os.path.exists(_scored):
+            os.remove(_scored)
 
     _set_progress(job_id, 6, 6, "Voltooid!")
     logger.info("✅ Herberekening klaar: %s (%d correcties, %d fouten)",

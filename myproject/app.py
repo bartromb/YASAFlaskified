@@ -93,6 +93,7 @@ from hypno_timeline import timeline_of
 # Pneumo-analyse (nieuw v7.1)
 from pneumo_analysis import detect_channels as pneumo_detect_channels
 from redis import Redis
+from result_shape import normalize_results, report_language
 from rq import Queue
 from rq.job import Job as RQJob  # `Job` is de DB-tabel; dit is de RQ-job
 from rq.job import NoSuchJobError
@@ -1093,6 +1094,9 @@ def _archive_marker_path(job_id: str) -> str:
     return os.path.join(app.config["UPLOAD_FOLDER"], f"{job_id}.archived")
 
 
+_JOB_ID_RE = re.compile(r"[A-Za-z0-9_-]{8,64}")
+
+
 def _is_archived(job_id: str) -> bool:
     """True als de studie gearchiveerd is (markerbestand aanwezig)."""
     return os.path.exists(_archive_marker_path(job_id))
@@ -1102,8 +1106,8 @@ def _can_modify_job(job_id: str) -> bool:
     """
     True als current_user deze studie mag wijzigen (delete/archive).
       admin → altijd
-      site  → studies van eigen site, of zelf gescoord/eigenaar
-      user  → alleen zelf gescoord/eigenaar
+      site  → studies van eigen site, of eigenaar
+      user  → alleen eigenaar
     Gemodelleerd op de bestaande inline-check in delete_study.
     """
     if not current_user.is_authenticated:
@@ -1118,10 +1122,12 @@ def _can_modify_job(job_id: str) -> bool:
                 data = json.load(f)
         except Exception:
             data = {}
-    scorer  = data.get("patient_info", {}).get("scorer", "")
+    # Alleen de eigenaar. `patient_info.scorer` telde tot 0.40.2 mee, maar dat is een vrij
+    # tekstveld dat iedereen met inzage via het verslagformulier kan invullen: een collega kon
+    # zichzelf als scorer zetten en daarna de studie van een ander verwijderen.
     owner   = data.get("owner_username", "")
     site_id = data.get("site_id")
-    if current_user.username in (scorer, owner) and current_user.username:
+    if current_user.username and current_user.username == owner:
         return True
     if (current_user.role == "site"
             and site_id is not None
@@ -1144,7 +1150,7 @@ def _delete_job_files(job_id: str) -> tuple[int, list[str]]:
 
     files = []
     for folder in set([upload_folder, processed_folder]):
-        files.extend(_glob.glob(os.path.join(folder, f"{job_id}*")))
+        files.extend(_glob.glob(os.path.join(folder, f"{_glob.escape(job_id)}*")))
     conclusion_path = os.path.join(upload_folder, f"{job_id}_conclusion.json")
     if os.path.exists(conclusion_path):
         files.append(conclusion_path)
@@ -2525,7 +2531,8 @@ def api_job_status(job_id):
 def show_results(job_id):
     """Uitgebreide resultatenpagina: YASA-tabs + pneumo-sectie."""
     _require_job_access(job_id)
-    data   = _load_results(job_id)
+    # Een polygrafie (en elk ouder resultaat) mist blokken waar het sjabloon op rekent.
+    data   = normalize_results(_load_results(job_id))
     pneumo = data.get("pneumo", {})
     # v0.26.0: het profielrapport is een apart onderzoeksdocument. De pagina
     # toont de link alleen als het bestand er is, en de aanvraagknop alleen als
@@ -2598,7 +2605,7 @@ def event_review(job_id):
         # resultaten blijven. Dan is er niets te tekenen en zegt de pagina dat.
         reden = "no_edf"
     else:
-        hypno = [ep.get("stage", "W") for ep in (data.get("timeline") or [])] or None
+        hypno = _review_hypnogram(data)
         panels = build_review_panels(
             edf_path, ch_map, events, hypno=hypno,
             all_events=(pneumo.get("respiratory", {}) or {}).get("events") or [])
@@ -2663,6 +2670,12 @@ def event_review_verdict(job_id):
     return jsonify({"status": "ok", "verdict": record})
 
 
+def _report_lang(job_id: str, data: dict) -> str:
+    """De taal van het oorspronkelijke verslag; de sessietaal alleen als die onbekend is."""
+    return report_language(data, app.config["UPLOAD_FOLDER"], job_id,
+                           default=session.get("lang", "en"))
+
+
 def _serve_fresh_report(job_id, path, gen_fn, download_name, mimetype, kind):
     """Serve a derived report artifact, guaranteeing it reflects the current
     results and is never served from a stale browser cache.
@@ -2685,9 +2698,9 @@ def _serve_fresh_report(job_id, path, gen_fn, download_name, mimetype, kind):
             gen_fn()
         except Exception as e:
             logger.error("%s genereren mislukt voor %s: %s", kind, job_id, e, exc_info=True)
-            # do not serve a stale artifact as if current
-            if not os.path.exists(path):
-                abort(500, description=f"{kind} kon niet gegenereerd worden: {e}")
+            # Nooit het oude bestand als het huidige. Tot 0.40.2 gebeurde dat hier wél
+            # zodra er nog een oud bestand lag: alleen een ontbrekend bestand gaf een fout.
+            abort(500, description=f"{kind} kon niet gegenereerd worden: {e}")
     resp = send_file(path, as_attachment=True, download_name=download_name, mimetype=mimetype)
     resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     resp.headers["Pragma"] = "no-cache"
@@ -2705,8 +2718,8 @@ def download_pdf(job_id):
 
     def _gen():
         from generate_pdf_report import generate_pdf_report
-        generate_pdf_report(_load_results(job_id), pdf_path,
-                            lang=session.get("lang", "en"))
+        _data = _load_results(job_id)
+        generate_pdf_report(_data, pdf_path, lang=_report_lang(job_id, _data))
 
     return _serve_fresh_report(
         job_id, pdf_path, _gen,
@@ -2757,7 +2770,10 @@ def request_profile_comparison(job_id):
         q.enqueue("tasks.run_study_comparison",
                   job_id, edf_path, app.config["UPLOAD_FOLDER"],
                   study["comparison_profiles"], study.get("primary_profile"),
-                  None, None, None,
+                  # De kanalen van de klinische analyse. Met drie keer None draaide de
+                  # vergelijking zonder EOG en viel het arousalmodel terug op een ander
+                  # model dan het klinische verslag gebruikte.
+                  *_analysis_channels(job_id, app.config["UPLOAD_FOLDER"], results),
                   results.get("pneumo_channels") or {}, hypno,
                   job_timeout="6h")
     except Exception as e:  # noqa: BLE001
@@ -2904,8 +2920,10 @@ def studies_bulk():
 
     done, skipped = 0, 0
     for job_id in job_ids:
-        # Padveiligheid: alleen UUID-achtige tokens, geen slashes
-        if "/" in job_id or "\\" in job_id or ".." in job_id:
+        # Padveiligheid: alleen letters, cijfers, streepje en underscore. `_delete_job_files`
+        # zoekt op `{job_id}*`; tot 0.40.2 kwam "*" hier door en wiste een beheerder daarmee
+        # de hele uploadmap.
+        if not _JOB_ID_RE.fullmatch(job_id or ""):
             skipped += 1
             continue
         if not _can_modify_job(job_id):
@@ -3011,13 +3029,22 @@ def download_edfplus(job_id):
     upload_folder = app.config["UPLOAD_FOLDER"]
     scored_path = os.path.join(upload_folder, f"{job_id}_scored.edf")
 
+    from generate_edfplus import scored_extension
+
+    # Ouder dan de resultaten (hypnogram of events gecorrigeerd) en de bron ligt er nog: dan
+    # opnieuw maken. Tot 0.40.2 kreeg je het oude bestand zolang het bestond.
+    _res_path = os.path.join(upload_folder, f"{job_id}_results.json")
+    _verouderd = (os.path.exists(scored_path) and os.path.exists(_res_path)
+                  and os.path.getmtime(scored_path) < os.path.getmtime(_res_path)
+                  and bool(source_candidates(upload_folder, job_id)))
+
     # Al beschikbaar? Direct download.
-    if os.path.exists(scored_path):
+    if os.path.exists(scored_path) and not _verouderd:
         data = _load_results(job_id)
         pat_name = data.get("patient_info", {}).get("patient_name", "").replace(" ", "_") or job_id[:8]
         return send_file(
             scored_path, as_attachment=True,
-            download_name=f"{pat_name}_scored.edf",
+            download_name=f"{pat_name}_scored{scored_extension(scored_path)}",
             mimetype="application/octet-stream",
         )
 
@@ -3052,7 +3079,7 @@ def download_edfplus(job_id):
         pat_name = results.get("patient_info", {}).get("patient_name", "").replace(" ", "_") or job_id[:8]
         return send_file(
             scored_path, as_attachment=True,
-            download_name=f"{pat_name}_scored.edf",
+            download_name=f"{pat_name}_scored{scored_extension(scored_path)}",
             mimetype="application/octet-stream",
         )
 
@@ -3126,6 +3153,98 @@ STANDARD_CONCLUSIONS = {
 }
 
 
+def _applicable_conclusions(data: dict) -> list:
+    """Welke standaardbesluiten als voorstel in het conclusieveld komen.
+
+    Een waarde die er niet is, is geen nul. Tot 0.40.2 werd een AHI die niet berekend kon
+    worden (of een mislukte ademhalingsstap) hier 0, en kreeg de arts "Normaal polysomnogram.
+    Geen aanwijzingen voor OSAS" voorgesteld. Een polygrafie heeft geen slaapefficiëntie en geen
+    TST; die werden ook 0, zodat elk polygrafievoorstel met "aanwijzingen voor insomnie" eindigde.
+    """
+    pat = data.get("patient_info") or {}
+    pneumo = data.get("pneumo") or {}
+    stats = (data.get("sleep_statistics") or {}).get("stats") or {}
+    resp = pneumo.get("respiratory") or {}
+    rsum = resp.get("summary") or {}
+    plm_sum = (pneumo.get("plm") or {}).get("summary") or {}
+
+    def _getal(w):
+        try:
+            return float(str(w).replace("%", "").replace(",", "."))
+        except (TypeError, ValueError):
+            return None
+
+    ahi = None if resp.get("success") is False else _getal(rsum.get("ahi_total"))
+    plmi = _getal(plm_sum.get("plm_index")) or 0.0
+    se, tst = _getal(stats.get("SE")), _getal(stats.get("TST"))
+    geen_staging = bool(data.get("is_polygraphy")) or se is None or tst is None
+
+    applicable = []
+    if ahi is not None:
+        if ahi < 5 and plmi < 15 and not geen_staging and se >= 85:
+            applicable.append("normal")
+        if 5 <= ahi < 15:
+            applicable.append("mild_osas")
+        if 15 <= ahi < 30:
+            applicable.append("moderate_osas")
+        if ahi >= 30:
+            applicable.append("severe_osas")
+    if plmi >= 15:
+        applicable.append("plms")
+    if not geen_staging and (se < 85 or tst < 360):
+        applicable.append("insomnia")
+
+    bmi = _getal(pat.get("bmi"))
+    if bmi and bmi > 28 and ahi is not None and ahi >= 5:
+        applicable.append("weight_loss")
+    return applicable
+
+
+def _conclusion_metrics(data: dict) -> dict:
+    """De getallen naast het conclusievoorstel; None waar er geen waarde is (geen nul)."""
+    pneumo = data.get("pneumo") or {}
+    stats = (data.get("sleep_statistics") or {}).get("stats") or {}
+    rsum = (pneumo.get("respiratory") or {}).get("summary") or {}
+    plm_sum = (pneumo.get("plm") or {}).get("summary") or {}
+
+    def _r(w, n=1):
+        try:
+            return round(float(str(w).replace("%", "").replace(",", ".")), n)
+        except (TypeError, ValueError):
+            return None
+
+    return {"ahi": _r(rsum.get("ahi_total")), "oahi": _r(rsum.get("oahi")),
+            "plmi": _r(plm_sum.get("plm_index")), "se": _r(stats.get("SE")),
+            "tst": _r(stats.get("TST"), 0),
+            "bmi": _r((data.get("patient_info") or {}).get("bmi"))}
+
+
+def _review_hypnogram(data: dict):
+    """Het hypnogram voor de eventcontrole, of None.
+
+    Tot 0.40.2 las de route `data["timeline"]`, een sleutel die niet bestaat: de panelen
+    kregen nooit een slaapstadium mee.
+    """
+    hypno = (data.get("staging") or {}).get("hypnogram")
+    if not hypno:
+        hypno = [ep.get("stage", "W") for ep in timeline_of(data)]
+    return list(hypno) or None
+
+
+def _analysis_channels(job_id: str, upload_folder: str, results: dict) -> tuple:
+    """EEG, EOG en kin-EMG waarmee de klinische analyse draaide: jobconfig, anders `meta`."""
+    cfg = {}
+    try:
+        with open(os.path.join(upload_folder, f"{job_id}_config.json")) as f:
+            cfg = json.load(f) or {}
+    except (OSError, ValueError):
+        cfg = {}
+    meta = results.get("meta") or {}
+    return (cfg.get("eeg_ch") or meta.get("eeg_channel"),
+            cfg.get("eog_ch") or meta.get("eog_channel"),
+            cfg.get("emg_ch") or meta.get("emg_channel"))
+
+
 @app.route("/api/results/<job_id>/conclusion")
 @login_required
 @job_access_required
@@ -3135,40 +3254,7 @@ def api_get_conclusion(job_id):
     data = _load_results(job_id)
     lang = session.get("lang", "en")
 
-    pat = data.get("patient_info", {})
-    pneumo = data.get("pneumo", {})
-    stats = data.get("sleep_statistics", {}).get("stats", {})
-    rsum = pneumo.get("respiratory", {}).get("summary", {})
-    plm_sum = pneumo.get("plm", {}).get("summary", {})
-
-    ahi = float(rsum.get("ahi_total", 0) or 0)
-    oahi = float(rsum.get("oahi", 0) or 0)
-    plmi = float(plm_sum.get("plm_index", 0) or 0)
-    se = float(str(stats.get("SE", 0) or 0).replace("%", ""))
-    tst = float(str(stats.get("TST", 0) or 0))
-
-    # Bepaal welke standaardbesluiten van toepassing zijn
-    applicable = []
-    if ahi < 5 and plmi < 15 and se >= 85:
-        applicable.append("normal")
-    if 5 <= ahi < 15:
-        applicable.append("mild_osas")
-    if 15 <= ahi < 30:
-        applicable.append("moderate_osas")
-    if ahi >= 30:
-        applicable.append("severe_osas")
-    if plmi >= 15:
-        applicable.append("plms")
-    if se < 85 or tst < 360:
-        applicable.append("insomnia")
-
-    bmi_raw = pat.get("bmi", "")
-    try:
-        bmi = float(str(bmi_raw).replace(",", "."))
-    except (ValueError, TypeError):
-        bmi = None
-    if bmi and bmi > 28 and ahi >= 5:
-        applicable.append("weight_loss")
+    applicable = _applicable_conclusions(data)
 
     # Bouw auto-conclusie
     auto_parts = []
@@ -3194,14 +3280,7 @@ def api_get_conclusion(job_id):
         "manual_conclusion": manual_conclusion,
         "applicable": applicable,
         "all_standards": all_standards,
-        "metrics": {
-            "ahi": round(ahi, 1),
-            "oahi": round(oahi, 1),
-            "plmi": round(plmi, 1),
-            "se": round(se, 1),
-            "tst": round(tst, 0),
-            "bmi": round(bmi, 1) if bmi else None,
-        },
+        "metrics": _conclusion_metrics(data),
     })
 
 
@@ -3238,7 +3317,7 @@ def api_save_conclusion(job_id):
     try:
         from generate_pdf_report import generate_pdf_report
         pdf_path = os.path.join(app.config["UPLOAD_FOLDER"], f"{job_id}_rapport.pdf")
-        generate_pdf_report(data, pdf_path, lang=session.get("lang","en"))
+        generate_pdf_report(data, pdf_path, lang=_report_lang(job_id, data))
         return jsonify({"status": "ok", "pdf_regenerated": True})
     except Exception as e:
         logger.error(f"PDF regeneratie mislukt: {e}")
@@ -3362,7 +3441,7 @@ def api_save_report(job_id):
         try:
             from generate_pdf_report import generate_pdf_report
             pdf_path = os.path.join(upload_folder, f"{job_id}_rapport.pdf")
-            generate_pdf_report(data, pdf_path, lang=session.get("lang","en"))
+            generate_pdf_report(data, pdf_path, lang=_report_lang(job_id, data))
             pdf_ok = True
         except Exception as e:
             logger.error("PDF regeneratie mislukt: %s", e)

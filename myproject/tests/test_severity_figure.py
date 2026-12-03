@@ -111,11 +111,11 @@ def test_zonder_aandeel_blijft_de_algemene_voetnoot():
 
 # ── 0.40.2: de wolk bestaat uit diagnostische nachten ─────────────────────────
 @pytest.mark.parametrize("study_type, verwacht", [
-    ("diagnostic_psg", True), ("diagnostic_pg", True), (None, True),
+    ("diagnostic_psg", True), ("diagnostic_pg", False), (None, True),
     ("titration_psg_cpap", False), ("titration_pg_cpap", False), ("titration_pg_mra", False),
 ])
 def test_figuur_alleen_bij_diagnostische_studies(tmp_path, monkeypatch, study_type, verwacht):
-    """Een titratienacht onder therapie hoort niet tegen een wolk van diagnostische nachten."""
+    """De wolk bestaat uit diagnostische PSG's: geen titratie en (sinds 0.40.3) geen polygrafie."""
     _ref(tmp_path, monkeypatch)
     fl = g._severity_figure_flowables(_basis()["pneumo"], "nl", study_type=study_type)
     assert bool(fl) is verwacht

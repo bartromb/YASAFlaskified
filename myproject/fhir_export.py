@@ -25,6 +25,10 @@ def results_to_fhir(results: dict, job_id: str,
     rsum  = pneumo.get("respiratory", {}).get("summary", {})
     meta  = results.get("meta", {})
     site  = site_config or {}
+    # Een polygrafie heeft geen staging. Tot 0.40.2 ging ze naar buiten als "Polysomnography"
+    # met een AHI en met slaapstadia van 0,0 % — waarden die er echt uitzien.
+    is_pg = bool(results.get("is_polygraphy"))
+    idx_kort = "REI" if is_pg else "AHI"
 
     now_iso = datetime.now(timezone.utc).isoformat()
     rec_date= (meta.get("analysis_timestamp") or now_iso)[:10]
@@ -50,11 +54,13 @@ def results_to_fhir(results: dict, job_id: str,
     obs = []
 
     def _obs(code, display, value, unit, system="http://loinc.org"):
+        # Zonder code: alleen tekst. Beter geen codering dan de code van een andere grootheid.
         obs.append({
             "resourceType": "Observation",
-            "id": f"obs-{code.replace(' ','-').lower()}-{job_id[:6]}",
+            "id": f"obs-{(code or display).replace(' ','-').lower()}-{job_id[:6]}",
             "status": "final",
-            "code": {"coding": [{"system": system, "code": code, "display": display}]},
+            "code": ({"coding": [{"system": system, "code": code, "display": display}]}
+                     if code else {"text": display}),
             "subject": {"reference": f"#pat-{job_id[:8]}"},
             "effectiveDateTime": rec_date,
             "valueQuantity": {
@@ -65,22 +71,27 @@ def results_to_fhir(results: dict, job_id: str,
             } if value not in (None, "—", "") else {"valueString": "—"}
         })
 
-    # Slaaparchitectuur (LOINC codes conform AASM/HL7)
-    _obs("93832-4", "Total sleep time",          stats.get("TST"),   "min")
-    _obs("93830-8", "Sleep efficiency",           stats.get("SE"),    "%")
-    _obs("93828-2", "Sleep onset latency",        stats.get("SOL"),   "min")
-    _obs("93829-0", "Wake after sleep onset",     stats.get("WASO"),  "min")
-    # v0.8.37: convert stage durations (minutes) to % of TST
-    _tst = _to_float(stats.get("TST")) or 1
-    _obs("93833-2", "N1 sleep %",   round((_to_float(stats.get("N1"))  or 0) / _tst * 100, 1), "%")
-    _obs("93834-0", "N2 sleep %",   round((_to_float(stats.get("N2"))  or 0) / _tst * 100, 1), "%")
-    _obs("93835-7", "N3 sleep %",   round((_to_float(stats.get("N3"))  or 0) / _tst * 100, 1), "%")
-    _obs("93836-5", "REM sleep %",  round((_to_float(stats.get("REM")) or 0) / _tst * 100, 1), "%")
+    if not is_pg:
+        # Slaaparchitectuur (LOINC codes conform AASM/HL7)
+        _obs("93832-4", "Total sleep time",          stats.get("TST"),   "min")
+        _obs("93830-8", "Sleep efficiency",           stats.get("SE"),    "%")
+        _obs("93828-2", "Sleep onset latency",        stats.get("SOL"),   "min")
+        _obs("93829-0", "Wake after sleep onset",     stats.get("WASO"),  "min")
+        # v0.8.37: convert stage durations (minutes) to % of TST
+        _tst = _to_float(stats.get("TST")) or 1
+        _obs("93833-2", "N1 sleep %",   round((_to_float(stats.get("N1"))  or 0) / _tst * 100, 1), "%")
+        _obs("93834-0", "N2 sleep %",   round((_to_float(stats.get("N2"))  or 0) / _tst * 100, 1), "%")
+        _obs("93835-7", "N3 sleep %",   round((_to_float(stats.get("N3"))  or 0) / _tst * 100, 1), "%")
+        _obs("93836-5", "REM sleep %",  round((_to_float(stats.get("REM")) or 0) / _tst * 100, 1), "%")
 
     # Respiratoir
     ahi = rsum.get("ahi_total")
-    _obs("69990-0", "Apnea-Hypopnea Index (AHI)", ahi,               "/h")
-    _obs("70954-2", "Obstructive AHI (OAHI)",      rsum.get("oahi"),  "/h")
+    if is_pg:
+        _obs(None, "Respiratory Event Index (REI)", ahi, "/h")
+        _obs(None, "Obstructive Respiratory Event Index", rsum.get("oahi"), "/h")
+    else:
+        _obs("69990-0", "Apnea-Hypopnea Index (AHI)", ahi,               "/h")
+        _obs("70954-2", "Obstructive AHI (OAHI)",      rsum.get("oahi"),  "/h")
     _obs("59408-5", "Oxygen saturation mean",       pneumo.get("spo2",{}).get("summary",{}).get("mean_spo2"), "%")
     _obs("59417-6", "Oxygen saturation nadir",      pneumo.get("spo2",{}).get("summary",{}).get("min_spo2"),  "%")
 
@@ -132,16 +143,18 @@ def results_to_fhir(results: dict, job_id: str,
     # getallen en veronderstelt geen volgorde.
 
     conclusion = (
-        f"Automated PSG analysis (YASAFlaskified v{_APP_VERSION}, AASM). "
-        f"AHI = {_fmt_val(ahi)} /h ({severity}). "
+        f"Automated {'polygraphy' if is_pg else 'PSG'} analysis "
+        f"(YASAFlaskified v{_APP_VERSION}, AASM). "
+        f"{idx_kort} = {_fmt_val(ahi)} /h ({severity}). "
     )
     if _intv_lo is not None and _intv_hi is not None:
-        conclusion += f"AHI interval [{_intv_lo:.1f} – {_intv_hi:.1f}] /h. "
-    conclusion += (
-        f"TST = {_fmt_val(stats.get('TST'))} min, "
-        f"SE = {_fmt_val(stats.get('SE'))} %. "
-        f"Patient: {patient['name'][0]['family']}."
-    )
+        conclusion += f"{idx_kort} interval [{_intv_lo:.1f} – {_intv_hi:.1f}] /h. "
+    if not is_pg:
+        conclusion += (
+            f"TST = {_fmt_val(stats.get('TST'))} min, "
+            f"SE = {_fmt_val(stats.get('SE'))} %. "
+        )
+    conclusion += f"Patient: {patient['name'][0]['family']}."
     if treatment_text:
         conclusion += f" Treatment considerations: {treatment_text}"
 
@@ -166,13 +179,14 @@ def results_to_fhir(results: dict, job_id: str,
                             "display": "Sleep Studies"
                         }]
                     }],
-                    "code": {
+                    "code": ({"text": "Polygraphy (cardiorespiratory sleep study, no EEG)"}
+                             if is_pg else {
                         "coding": [{
                             "system": "http://loinc.org",
                             "code":   "59282-4",
                             "display":"Polysomnography"
                         }]
-                    },
+                    }),
                     "subject": {"reference": f"#pat-{job_id[:8]}"},
                     "effectiveDateTime": rec_date,
                     "issued": now_iso,

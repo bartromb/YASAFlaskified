@@ -32,6 +32,9 @@ EXPECTED_RANGES = {
     "other": {"min_uv": 0.1,  "max_uv": 50000, "min_snr": 1.0},
 }
 
+#: Kanaaltypes waarvan de drempels in microvolt staan terwijl MNE volt levert.
+_IN_MICROVOLT = ("eeg", "eog", "emg", "ecg")
+
 QUALITY_LABELS = {
     "good":     {"nl": "Goed",      "fr": "Bon",      "en": "Good"},
     "moderate":  {"nl": "Matig",     "fr": "Modéré",   "en": "Moderate"},
@@ -211,6 +214,11 @@ def check_signal_quality(raw, ch_types=None):
         ct = ch_types.get(ch_name, "other")
         try:
             data = raw.get_data(picks=[ch_name])[0]
+            if ct in _IN_MICROVOLT:
+                # MNE geeft volt; de drempels hierboven zijn microvolt. Zonder omrekening
+                # kreeg elk normaal EEG "amplitude_too_low (0.0 uV)" en het oordeel
+                # onbruikbaar — de reden dat deze sectie in v0.15.0 uit het verslag ging.
+                data = data * 1e6
             qr = check_channel_quality(data, sf, ct)
             results[ch_name] = qr
             if qr["quality"] in ("poor", "unusable"):
