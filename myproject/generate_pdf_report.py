@@ -274,6 +274,18 @@ def _hhmm(sec):
     return f"{sec // 3600:02d}:{(sec % 3600) // 60:02d}"
 
 
+def _report_hypnogram(results) -> list:
+    """Het hypnogram van het verslag: `staging.hypnogram`, anders de tijdlijn.
+
+    Tot 0.40.3 lazen drie tabellen `results["hypnogram"]`, een sleutel die niet bestaat; ze
+    verschenen dus nooit en hun `except: pass` verborg dat.
+    """
+    hypno = (results.get("staging") or {}).get("hypnogram") or []
+    if not hypno:
+        hypno = [str(e.get("stage", "W")) for e in timeline_of(results)]
+    return list(hypno)
+
+
 def _analysis_window_line(aw, lang):
     """Eén regel onder de polygrafie-KPI's: venster, analysetijd, uitgesloten minuten per reden.
     Niets bij afwezigheid, bij de oude route ("off"/"unavailable"/"error") of zonder venster ("none")."""
@@ -2697,12 +2709,12 @@ def generate_pdf_report(results:dict, output_path:str,
         story.append(KeepTogether([_aasm_tbl(stats, lang=lang)])); sp(0.15)
 
         # v0.8.37: Stage-specific sleep latencies
-        _hypno = results.get("hypnogram", results.get("hypno", []))
-        if _hypno and len(_hypno) > 10:
+        _hypno = _report_hypnogram(results)
+        if len(_hypno) > 10:
             try:
                 draw_stage_latencies(story, hypno=_hypno, t=_t_add)
-            except Exception:
-                pass
+            except Exception as _e:  # noqa: BLE001 — een extra tabel mag het verslag niet tegenhouden
+                logger.warning("latentietabel niet getekend: %s", _e)
 
         # ── 1b. Stage transition matrix (v0.8.37) ────────────────────
         if timeline and len(timeline) > 10:
@@ -3601,15 +3613,19 @@ def generate_pdf_report(results:dict, output_path:str,
         # v0.8.37: Position × stage cross-table
         resp_events = resp.get("events", [])
         position_data = pneumo.get("position", {})
-        _hypno = results.get("hypnogram", results.get("hypno", []))
-        if resp_events and _hypno and position_data:
+        _hypno = _report_hypnogram(results)
+        if (not is_polygraphy and _hypno and position_data.get("success")
+                and not _split_confounded(pneumo)):
             try:
                 draw_position_stage_table(
                     story, events=resp_events, hypno=_hypno,
-                    position_data=position_data, sf_pos=1,
-                    tst_hours=float(str(stats.get("TST", 0) or 0))/60, t=_t_add)
-            except Exception:
-                pass
+                    position_data=position_data,
+                    artifact_epochs=[e.get("epoch") for e in
+                                     ((results.get("artifacts") or {}).get("artifact_epochs") or [])
+                                     if isinstance(e, dict)],
+                    unit_per_hour=_UH, t=_t_add)
+            except Exception as _e:  # noqa: BLE001
+                logger.warning("tabel houding x stadium niet getekend: %s", _e)
         sp(0.1)
 
         # Arousal / RERA / RDI (v0.8.22: skip bij polygrafie)
@@ -4077,14 +4093,14 @@ def generate_pdf_report(results:dict, output_path:str,
             f"<i>{t('pdf_snore_no_data', lang)}</i>", styles["SM"])); sp(0.1)
 
     # v0.8.37: Snoring cross-table by position × stage
-    _hypno = results.get("hypnogram", results.get("hypno", []))
-    if snore.get("success") and _hypno:
+    _hypno = _report_hypnogram(results)
+    if snore.get("success") and _hypno and not is_polygraphy:
         try:
             draw_snoring_crosstab(
                 story, snore_data=snore, hypno=_hypno,
-                position_data=pneumo.get("position", {}), t=_t_add)
-        except Exception:
-            pass
+                position_data=pneumo.get("position") or {}, t=_t_add)
+        except Exception as _e:  # noqa: BLE001
+            logger.warning("snurkkruistabel niet getekend: %s", _e)
 
     # Ensure arousal summary is available for diagnosis
     try:

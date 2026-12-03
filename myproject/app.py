@@ -3954,7 +3954,9 @@ def api_save_scoring(job_id):
             }, f, indent=2)
         try:
             rq_job = queue.enqueue("tasks.regenerate_with_corrections",
-                args=(job_id,), job_timeout=600, result_ttl=86400)
+                args=(job_id,),
+                # De analyse draait opnieuw op het gecorrigeerde hypnogram: zelfde tijdslimiet.
+                job_timeout=int(_cfg("JOB_TIMEOUT_SECONDS", 900)), result_ttl=86400)
             redis_conn.set(f"{job_id}_regen_rq", rq_job.id, ex=86400)
         except Exception as e:
             return jsonify({"success": True,

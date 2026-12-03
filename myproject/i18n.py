@@ -1878,6 +1878,22 @@ _PDF_V036 = {
     "Sleep latencies":  {"nl": "Slaaplatentietijden", "fr": "Latences de sommeil", "en": "Sleep latencies", "de": "Schlaflatenzen"},
     "Stage":            {"nl": "Stadium",           "fr": "Stade",            "en": "Stage",            "de": "Stadium"},
     "Latency (min)":    {"nl": "Latentie (min)",   "fr": "Latence (min)",    "en": "Latency (min)",    "de": "Latenz (min)"},
+    "From recording start (min)": {
+        "nl": "Vanaf begin opname (min)", "fr": "Depuis le début de l'enregistrement (min)",
+        "en": "From recording start (min)", "de": "Ab Aufzeichnungsbeginn (min)"},
+    "From sleep onset (min)": {
+        "nl": "Vanaf inslapen (min)", "fr": "Depuis l'endormissement (min)",
+        "en": "From sleep onset (min)", "de": "Ab Einschlafen (min)"},
+    "— : less than {n} min of sleep in this cell; no index.": {
+        "nl": "— : minder dan {n} min slaap in deze cel; geen index.",
+        "fr": "— : moins de {n} min de sommeil dans cette cellule ; pas d'index.",
+        "en": "— : less than {n} min of sleep in this cell; no index.",
+        "de": "— : weniger als {n} min Schlaf in dieser Zelle; kein Index."},
+    "Share of sleep time with snoring.": {
+        "nl": "Aandeel van de slaaptijd met snurken.",
+        "fr": "Part du temps de sommeil avec ronflement.",
+        "en": "Share of sleep time with snoring.",
+        "de": "Anteil der Schlafzeit mit Schnarchen."},
     # SpO2 bands
     "Time in saturation bands": {
         "nl": "Tijd in saturatiebanden",

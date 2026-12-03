@@ -1,3 +1,40 @@
+# v0.40.4 — 2026-12-03 — hypnogramcorrectie herberekent de analyse, drie verslagtabellen verschijnen, polygrafie zonder EEG-arousals
+
+**Geen wijziging aan psgscoring (pin blijft 0.40.1).** Twee punten veranderen wat er berekend
+wordt, in twee welomschreven gevallen; het derde voegt drie tabellen toe aan het verslag.
+
+**Hypnogramcorrectie.**
+- Na een manuele correctie van het hypnogram draait de analyse opnieuw op het gecorrigeerde
+  hypnogram: slaapstatistieken, spindels en trage golven, AHI, ODI, arousal-index, PLM-index en
+  hypoxic burden. Tot nu toe werden alleen de slaapstatistieken herrekend en stond de nieuwe
+  slaaptijd naast indexen die door de oude gedeeld waren. De automatische staging draait niet
+  opnieuw; haar hypnogram blijft bewaard als `staging.hypnogram_ai`.
+- Dat duurt even lang als een analyse. De editor wacht tot de herberekening klaar is en herlaadt
+  dan pas; de taak krijgt dezelfde tijdslimiet als een analyse.
+- Wat de rapporteditor schreef (kop, logo, conclusie) en de verslagtaal blijven behouden; er
+  gaat geen mail uit en er start geen studievergelijking.
+- Manuele eventcorrecties van vóór de hypnogramcorrectie horen bij de oude eventlijst. Ze
+  worden opzijgezet (`<job>_events.voor_hypnogramcorrectie_<tijd>.json`) en het verslag zegt dat.
+- Is het bronbestand weg of strandt de heranalyse, dan blijft de oude, gedeeltelijke weg over en
+  noemt het verslag de reden.
+
+**Polygrafie op een bestand met EEG.**
+- EEG, EOG en kin-EMG gaan niet meer mee naar de respiratoire analyse. Tot nu toe scoorde
+  psgscoring er arousals op en telden hypopneeën met arousal mee in een REI per uur
+  registratietijd. Op zo'n bestand kan de REI dus dalen. Een polygrafie zonder EEG in het
+  bestand verandert niet.
+
+**Drie tabellen die nooit verschenen.**
+- Slaaplatenties, respiratoire events per houding × stadium en snurken per houding × stadium
+  lazen `results["hypnogram"]`, een sleutel die niet bestaat, en hun `except: pass` verborg dat.
+  De twee kruistabellen lazen bovendien velden die psgscoring niet levert. Ze lezen nu
+  `staging.hypnogram`, `position.pos_per_epoch` en `snore.rms_1s`.
+- Latenties staan er twee keer: vanaf het begin van de opname en vanaf het inslapen.
+- Een cel met minder slaap dan de ondergrens van de houdingsanalyse krijgt geen index. De
+  annotaties "ruglig-dominant" en "REM-dominant" onder de kruistabel zijn geschrapt: ze telden
+  indexen van cellen op en konden het fenotype van psgscoring tegenspreken.
+- Niet bij polygrafie; de houdingstabel niet bij een split-night.
+
 # v0.40.3 — 2026-12-03 — codecontrole: polygrafie krijgt de juiste vorm, een ontbrekende waarde wordt geen nul, de editor vervangt de samenvatting niet meer
 
 **Geen wijziging aan psgscoring (pin blijft 0.40.1); de scoring is ongewijzigd.** Wat het

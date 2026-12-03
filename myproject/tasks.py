@@ -235,6 +235,29 @@ def _pneumo_channel_map(pneumo_channels: dict | None, emg_ch: str | None,
     return m
 
 
+_NEURO_ROLLEN = ("eeg", "eog", "emg")
+
+
+def _without_neuro_channels(pneumo_channels: dict | None, ch_list: list,
+                            header_names: list | None) -> tuple[dict, list, list]:
+    """Kanaalmap en laadlijst zonder EEG, EOG en kin-EMG; plus de namen die wegvielen.
+
+    Een kanaal dat óók een respiratoire rol of een beenrol draagt blijft: de rol "emg" zoekt op
+    de substring "emg" en kan een been-EMG aanwijzen.
+    """
+    eigen = {k: v for k, v in (pneumo_channels or {}).items() if v}
+    try:
+        auto = pneumo_detect_channels(list(header_names or ch_list))
+    except Exception:  # noqa: BLE001
+        auto = {}
+    samen = {**auto, **eigen}
+    houden = {v for k, v in samen.items() if k not in _NEURO_ROLLEN}
+    weg = [v for k, v in samen.items() if k in _NEURO_ROLLEN and v not in houden]
+    return ({k: v for k, v in (pneumo_channels or {}).items() if k not in _NEURO_ROLLEN},
+            [c for c in ch_list if c not in weg],
+            [c for c in dict.fromkeys(weg) if c in ch_list])
+
+
 def _detect_pneumo_channels(edf_path: str, pneumo_channels: dict) -> list:
     """Detecteer respiratoire kanalen via header (geen data)."""
     try:
@@ -255,9 +278,16 @@ def _detect_pneumo_channels(edf_path: str, pneumo_channels: dict) -> list:
 # HOOFD ANALYSETAAK
 # ─────────────────────────────────────────────
 
-def run_analysis_job(job_id: str) -> dict:
+def run_analysis_job(job_id: str, correction: dict | None = None) -> dict:
     """
     Volledige slaap + pneumo analyse pipeline.
+
+    `correction` (alleen via `regenerate_with_corrections`): een manueel gecorrigeerd hypnogram
+    (`{"hypnogram": [...], "n_changes": n, "scorer": naam}`). De automatische staging wordt dan
+    overgeslagen en ALLES wat van het hypnogram afhangt draait opnieuw op het gecorrigeerde:
+    slaapstatistieken, spindels en trage golven per stadium, AHI, ODI, arousal- en PLM-index,
+    hypoxic burden. Tot 0.40.3 werden alleen de slaapstatistieken herrekend en stond de nieuwe
+    slaaptijd naast indexen die door de oude gedeeld waren.
 
     3-staps EDF-laadstrategie:
       raw_staging : EEG + EOG + EMG (3 kanalen) → YASA staging (snel!)
@@ -295,6 +325,23 @@ def run_analysis_job(job_id: str) -> dict:
 
     if not os.path.exists(edf_path):
         raise FileNotFoundError(f"EDF niet gevonden: {edf_path}")
+
+    _vorig: dict = {}
+    _hypno_manueel = None
+    if correction is not None:
+        _hypno_manueel = list(correction.get("hypnogram") or [])
+        if not _hypno_manueel:
+            raise ValueError("correctie zonder hypnogram")
+        _vorig_pad = os.path.join(UPLOAD_FOLDER, f"{job_id}_results.json")
+        if os.path.exists(_vorig_pad):
+            with open(_vorig_pad) as f:
+                _vorig = json.load(f)
+        _oud = (_vorig.get("staging") or {}).get("hypnogram") or []
+        if _oud and len(_oud) != len(_hypno_manueel):
+            # Een hypnogram van een andere lengte hoort bij een andere opname of een andere
+            # epochindeling; erop rekenen zou elke index verschuiven zonder dat iemand het ziet.
+            raise ValueError(
+                f"gecorrigeerd hypnogram telt {len(_hypno_manueel)} epochs, de analyse {len(_oud)}")
 
     # ── Polygrafie: geen EEG, dus geen staging-EDF en geen YASA ───────────
     # Deze tak staat bewust VÓÓR het laden. Een polygrafie heeft geen
@@ -343,6 +390,21 @@ def run_analysis_job(job_id: str) -> dict:
         }
         logger.info("[task] Polygrafie: staging overgeslagen, %d epochs "
                     "registratietijd als noemer", n_epochs)
+        if _hypno_manueel is not None:
+            hypno = _manual_staging(staging_result, _vorig, _hypno_manueel, correction)
+    elif _hypno_manueel is not None:
+        # ── Manueel gecorrigeerd hypnogram: geen automatische staging ─────
+        _set_progress(job_id, 2, 10, "EDF laden...")
+        staging_needed = list(dict.fromkeys(
+            ch for ch in [eeg_ch, eog_ch, emg_ch] if ch
+        ))
+        raw_staging = _load_edf(edf_path, staging_needed, label="STAGING")
+        staging_result = dict(_vorig.get("staging") or {"success": True})
+        hypno = _manual_staging(staging_result, _vorig, _hypno_manueel, correction)
+        staging_ok = True
+        logger.info("[task] Manueel hypnogram van %s (%s epochs gewijzigd): %s",
+                    staging_result["manual_scorer"], staging_result["n_corrections"],
+                    dict(Counter(hypno)))
     else:
         # ── Stap 1: Staging-raw laden (ENKEL primaire kanalen) ────
         _set_progress(job_id, 2, 10, "EDF laden voor staging...")
@@ -446,9 +508,24 @@ def run_analysis_job(job_id: str) -> dict:
     except Exception:                           # noqa: BLE001
         _hdr_names = None
 
+    if is_polygraphy:
+        # Een polygrafie op een bestand dat toch een EEG draagt (een PSG die als polygrafie
+        # geanalyseerd wordt): tot 0.40.3 ging dat EEG mee in de pneumo-raw, scoorde psgscoring
+        # er arousals op en telden hypopneeën met arousal mee in een REI die per uur
+        # registratietijd gedeeld wordt. Een polygrafie kent geen EEG-arousals.
+        pneumo_channels, pneumo_ch_list, _eeg_weg = _without_neuro_channels(
+            pneumo_channels, pneumo_ch_list, _hdr_names)
+        if eeg_ch or eog_ch or emg_ch or _eeg_weg:
+            logger.info("[task] Polygrafie: EEG/EOG/kin-EMG blijven buiten de respiratoire "
+                        "analyse (%s)", ", ".join(_eeg_weg) or "geen in de kanaallijst")
+        eeg_ch_pneumo = eog_ch_pneumo = emg_ch_pneumo = None
+    else:
+        eeg_ch_pneumo, eog_ch_pneumo, emg_ch_pneumo = eeg_ch, eog_ch, emg_ch
+
     if pneumo_ch_list:
-        pneumo_needed = _pneumo_load_plan(pneumo_ch_list, eeg_ch, emg_ch,
-                                          eeg_all=_hdr_names, eog_ch=eog_ch)
+        pneumo_needed = _pneumo_load_plan(
+            pneumo_ch_list, eeg_ch_pneumo, emg_ch_pneumo,
+            eeg_all=None if is_polygraphy else _hdr_names, eog_ch=eog_ch_pneumo)
         logger.info("PNEUMO EDF laden (%d kanalen, kin-EMG=%s, EOG=%s)...",
                     len(pneumo_needed), emg_ch or "geen", eog_ch or "geen")
         try:
@@ -473,11 +550,23 @@ def run_analysis_job(job_id: str) -> dict:
     # van haar events in waak scoort, twee derde ná het laatste slaapepoch, meestal op een losse
     # sensor. psgscoring 0.37.0 bouwt het venster; op een oudere pin of met
     # YASAFLASKIFIED_POLYGRAPHY_WINDOW=off komt de oude route terug mét reden in de provenance.
-    if is_polygraphy and raw_pneumo is not None:
+    if is_polygraphy and raw_pneumo is not None and _hypno_manueel is not None:
+        # Het venster is door de gebruiker gezet; het automatische zou zijn correctie overschrijven.
+        _n_w = sum(1 for st in hypno if st == "W")
+        _aw = {
+            **(_vorig.get("analysis_window") or {}),
+            "method": "manual_hypnogram",
+            "manually_corrected": True,
+            "analysed_min": round((len(hypno) - _n_w) * 0.5, 1),
+            "excluded_min": {"total": round(_n_w * 0.5, 1)},
+        }
+        staging_result["analysis_window"] = _aw
+        yasa_results["analysis_window"] = _aw
+    elif is_polygraphy and raw_pneumo is not None:
         from polygraphy_window import build_polygraphy_hypnogram
         hypno, _aw = build_polygraphy_hypnogram(
-            raw_pneumo, _pneumo_channel_map(pneumo_channels, emg_ch, raw_pneumo,
-                                            eog_ch=eog_ch),
+            raw_pneumo, _pneumo_channel_map(pneumo_channels, emg_ch_pneumo, raw_pneumo,
+                                            eog_ch=eog_ch_pneumo),
             n_epochs=len(hypno), manual_window_s=cfg.get("analysis_window_s"))
         staging_result["hypnogram"] = hypno
         staging_result["analysis_window"] = _aw
@@ -532,6 +621,23 @@ def run_analysis_job(job_id: str) -> dict:
     analysis_warnings: list[dict] = list(_channel_warnings)
     if _staging_warning:
         analysis_warnings.append(_staging_warning)
+    if _hypno_manueel is not None:
+        analysis_warnings.append({
+            "code": "hypnogram_manually_corrected", "severity": "info",
+            "message": (
+                f"Het hypnogram is manueel gecorrigeerd ({staging_result.get('n_corrections', 0)} "
+                f"epochs, door {staging_result.get('manual_scorer', 'manueel')}). De analyse is "
+                "opnieuw uitgevoerd op het gecorrigeerde hypnogram: slaapstatistieken, AHI, ODI, "
+                "arousal-index, PLM-index en hypoxic burden volgen de correctie."),
+        })
+        if os.path.exists(os.path.join(UPLOAD_FOLDER, f"{job_id}_events.json")):
+            analysis_warnings.append({
+                "code": "event_edits_archived", "severity": "warning",
+                "message": (
+                    "Manuele eventcorrecties van vóór de hypnogramcorrectie zijn niet "
+                    "overgenomen: de eventlijst is opnieuw berekend. Ze zijn bewaard en moeten "
+                    "zo nodig opnieuw aangebracht worden."),
+            })
 
     # DC-gekoppelde opname: de signalen zijn bewerkt vóór de analyse, en dat
     # hoort de lezer te weten. Zonder die hoogdoorlaat zou ELKE sample boven
@@ -626,8 +732,8 @@ def run_analysis_job(job_id: str) -> dict:
         pneumo_results = run_pneumo_analysis(
             raw              = _require_pneumo_raw(raw_pneumo, is_polygraphy),
             hypno            = hypno,
-            channel_map      = _pneumo_channel_map(pneumo_channels, emg_ch,
-                                                   raw_pneumo, eog_ch=eog_ch),
+            channel_map      = _pneumo_channel_map(pneumo_channels, emg_ch_pneumo,
+                                                   raw_pneumo, eog_ch=eog_ch_pneumo),
             artifact_epochs  = art_epochs,
             scoring_profile  = cfg.get("scoring_profile") or os.environ.get("YASAFLASKIFIED_DEFAULT_SCORING_PROFILE", "standard"),
             split_night      = cfg.get("split_night", "off"),
@@ -672,7 +778,9 @@ def run_analysis_job(job_id: str) -> dict:
         # rapport moet "REI" boven een REI zetten, ook wanneer het studietype
         # per ongeluk op PSG bleef staan.
         "is_polygraphy":    is_polygraphy,
-        "patient_info":     patient_info,
+        # Na een hypnogramcorrectie de patiëntgegevens van het bestaande verslag: de
+        # rapporteditor schrijft kop, logo en conclusie daarin, niet in de jobconfig.
+        "patient_info":     (_vorig.get("patient_info") or patient_info),
         "job_id":           job_id,
         "edf_path":         edf_path,              # v0.8.22: voor epoch-plots in PDF
         "pneumo_channels":  pneumo_channels,        # v0.8.22: kanaalmap voor epoch-plots
@@ -683,12 +791,16 @@ def run_analysis_job(job_id: str) -> dict:
         "owner_username":   cfg.get("owner_username", ""),
         "study_type":       cfg.get("study_type", "diagnostic_psg"),
         # De taal van dit verslag; elk opnieuw gemaakt verslag neemt ze over.
-        "report_language":  cfg.get("language") or patient_info.get("lang") or "en",
+        "report_language":  (_vorig.get("report_language")
+                             or cfg.get("language") or patient_info.get("lang") or "en"),
     }
     result_path = os.path.join(UPLOAD_FOLDER, f"{job_id}_results.json")
     with open(result_path, "w", encoding="utf-8") as f:
         json.dump(combined, f, indent=2, default=_json_serializer)
     logger.info("JSON opgeslagen")
+    if _hypno_manueel is not None:
+        # Pas nu: strandt de heranalyse eerder, dan horen resultaat en eventcorrecties nog bij elkaar.
+        _archive_event_edits(job_id)
 
     errors   = _collect_errors(combined)
     pdf_path = xlsx_path = psg_path = None
@@ -696,7 +808,7 @@ def run_analysis_job(job_id: str) -> dict:
     _set_progress(job_id, 9, 10, "PDF & Excel rapporten genereren...")
     try:
         pdf_path = os.path.join(UPLOAD_FOLDER, f"{job_id}_rapport.pdf")
-        _lang = cfg.get("language") or patient_info.get("lang") or "en"
+        _lang = combined["report_language"]
         generate_pdf_report(combined, pdf_path, lang=_lang)
         logger.info("PDF opgeslagen (%s)", _lang)
     except Exception as e:
@@ -727,7 +839,8 @@ def run_analysis_job(job_id: str) -> dict:
         edfplus_path = None
 
     _set_progress(job_id, 10, 10, "Voltooid!")
-    _send_email_notification(job_id, combined)
+    if correction is None:
+        _send_email_notification(job_id, combined)
     elapsed = (datetime.utcnow() - started).total_seconds()
     logger.info("✅ Job voltooid: %s (%.1f sec)", job_id, elapsed)
 
@@ -748,7 +861,7 @@ def run_analysis_job(job_id: str) -> dict:
     # wat er in het rapport staat.
     _study = cfg.get("study_profile_set") or {}
     _study_job_id = None
-    if _study.get("comparison_profiles"):
+    if _study.get("comparison_profiles") and correction is None:
         try:
             from redis import Redis as _Redis
             from rq import Queue as _Queue
@@ -785,6 +898,42 @@ def run_analysis_job(job_id: str) -> dict:
         "result_edfplus": edfplus_path,
         "errors":       errors,
     }
+
+
+def _manual_staging(staging_result: dict, vorig: dict, hypno: list, correction: dict) -> list:
+    """Zet een manueel gecorrigeerd hypnogram in het stagingresultaat; geeft het hypnogram terug.
+
+    Het hypnogram van de automatische staging blijft bewaard als `hypnogram_ai`: na een tweede
+    correctie is het anders niet meer terug te vinden.
+    """
+    oud = vorig.get("staging") or {}
+    ai = oud.get("hypnogram_ai") or (None if oud.get("is_manually_corrected")
+                                     else oud.get("hypnogram"))
+    if ai:
+        staging_result["hypnogram_ai"] = list(ai)
+    staging_result["hypnogram"] = list(hypno)
+    staging_result["manual_scorer"] = correction.get("scorer", "manueel")
+    staging_result["n_corrections"] = int(correction.get("n_changes", 0) or 0)
+    staging_result["is_manually_corrected"] = True
+    staging_result.pop("fallback", None)
+    return list(hypno)
+
+
+def _archive_event_edits(job_id: str) -> str | None:
+    """Zet manuele eventcorrecties opzij wanneer de eventlijst opnieuw berekend wordt.
+
+    De editor bewaart de volledige gecorrigeerde lijst, afgeleid van de eventlijst van de vorige
+    analyse. Naast een nieuwe eventlijst zou het verschil tussen beide als "manuele correctie"
+    geteld worden. Het bestand wordt hernoemd, niet gewist.
+    """
+    pad = os.path.join(UPLOAD_FOLDER, f"{job_id}_events.json")
+    if not os.path.exists(pad):
+        return None
+    doel = os.path.join(
+        UPLOAD_FOLDER, f"{job_id}_events.voor_hypnogramcorrectie_"
+                       f"{datetime.utcnow().strftime('%Y%m%dT%H%M%S')}.json")
+    os.replace(pad, doel)
+    return doel
 
 
 def _staging_fallback_warning(staging_result: dict, hypno: list) -> dict | None:
@@ -1158,6 +1307,23 @@ def regenerate_with_corrections(job_id: str) -> dict:
     n_changes = corr.get("n_changes", 0)
     scorer    = corr.get("scorer", "manueel")
 
+    # Eerst de volledige weg: de analyse opnieuw op het gecorrigeerde hypnogram. Alleen als het
+    # bronbestand weg is (of de heranalyse strandt) blijft de oude, gedeeltelijke weg over, en
+    # dan zegt het verslag wat niet herberekend is en waarom.
+    _reden = _full_reanalysis_blocker(job_id)
+    if _reden is None:
+        try:
+            uit = run_analysis_job(job_id, correction=corr)
+            logger.info("✅ Heranalyse op gecorrigeerd hypnogram klaar: %s (%d correcties)",
+                        job_id, n_changes)
+            return {"status": "done", "job_id": job_id, "reanalysed": True,
+                    "errors": uit.get("errors", [])}
+        except Exception as e:  # noqa: BLE001 — de correctie mag niet verloren gaan
+            logger.error("Heranalyse op gecorrigeerd hypnogram mislukt: %s", e, exc_info=True)
+            _reden = f"de heranalyse is mislukt ({type(e).__name__}: {e})"
+            with open(result_path) as f:
+                results = json.load(f)
+
     _set_progress(job_id, 2, 6, "Slaapstatistieken herberekenen...")
 
     import yasa
@@ -1202,7 +1368,7 @@ def regenerate_with_corrections(job_id: str) -> dict:
             f"Het hypnogram is manueel gecorrigeerd ({n_changes} epochs, door {scorer}). De "
             "slaaptijd, de slaapefficiëntie en de stadia volgen de correctie. De AHI, de ODI, "
             "de arousal-index, de PLM-index en de hypoxic burden zijn berekend op het "
-            "oorspronkelijke hypnogram en zijn niet herberekend."),
+            f"oorspronkelijke hypnogram en zijn niet herberekend: {_reden}."),
     })
     results["analysis_warnings"] = _w
 
@@ -1247,7 +1413,21 @@ def regenerate_with_corrections(job_id: str) -> dict:
     _set_progress(job_id, 6, 6, "Voltooid!")
     logger.info("✅ Herberekening klaar: %s (%d correcties, %d fouten)",
                 job_id, n_changes, len(errors))
-    return {"status": "done", "job_id": job_id, "errors": errors}
+    return {"status": "done", "job_id": job_id, "reanalysed": False, "errors": errors}
+
+
+def _full_reanalysis_blocker(job_id: str) -> str | None:
+    """Waarom de volledige heranalyse niet kan; None als ze kan."""
+    cfg_pad = os.path.join(UPLOAD_FOLDER, f"{job_id}_config.json")
+    try:
+        with open(cfg_pad) as f:
+            cfg = json.load(f)
+    except Exception:  # noqa: BLE001
+        return "de instellingen van de analyse zijn niet meer beschikbaar"
+    edf = cfg.get("edf_path")
+    if not edf or not os.path.exists(edf):
+        return "het bronbestand van de opname is niet meer beschikbaar"
+    return None
 
 
 # ═══════════════════════════════════════════════════════════════

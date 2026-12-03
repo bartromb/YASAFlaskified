@@ -102,245 +102,176 @@ def _make_table(data, col_widths=None, header_rows=1):
 # ═══════════════════════════════════════════════════════════════
 # 1. POSITION × STAGE CROSS-TABLE
 # ═══════════════════════════════════════════════════════════════
+#
+# Tot 0.40.3 verscheen geen van de drie tabellen hieronder ooit: de aanroeper las
+# `results["hypnogram"]`, een sleutel die niet bestaat, en de tabellen zelf lazen
+# `position["epochs"]`, `snore["epochs"]` en `event["position"]`, die psgscoring niet levert.
+# Ze lezen nu wat er werkelijk in het resultaat staat: `staging.hypnogram`,
+# `position.pos_per_epoch` (codes; 2 = ruglig), `snore.rms_1s` en `event["epoch"]`.
 
-def compute_position_stage_crosstab(events, hypno, position_data,
-                                     sf_pos, tst_hours):
+SUPINE_CODE = 2          # psgscoring.ancillary: 0 Prone, 1 Left, 2 Supine, 3 Right, 4 Upright
+_CELLEN = ('nrem_supine', 'nrem_nonsupine', 'rem_supine', 'rem_nonsupine')
+
+
+def _is_ahi_event(ev) -> bool:
+    """Apneus en hypopneeën, zoals `n_ah_total` van psgscoring ze telt."""
+    soort = str(ev.get('type', '')).lower()
+    return soort in ('obstructive', 'central', 'mixed') or soort.startswith('hypopnea')
+
+
+def _cel(stage, pos):
+    """Celsleutel voor een epoch, of None (waak, of houding onbekend)."""
+    if stage not in ('N1', 'N2', 'N3', 'R'):
+        return None
+    try:
+        code = int(pos)
+    except (TypeError, ValueError):
+        return None
+    return ('rem' if stage == 'R' else 'nrem') + \
+           ('_supine' if code == SUPINE_CODE else '_nonsupine')
+
+
+def compute_position_stage_crosstab(events, hypno, pos_per_epoch,
+                                    artifact_epochs=None, min_minutes=15.0):
+    """Respiratoire events per NREM/REM × ruglig/niet-ruglig.
+
+    De slaaptijd per cel telt slaapepochs zonder artefact, zoals de noemer van de AHI. Een event
+    hoort bij het epoch waarin het begint. Onder `min_minutes` slaaptijd bestaat de index van een
+    cel niet (None): één event in twee minuten is geen 30 per uur.
     """
-    Compute a cross-tabulation of respiratory events by position and
-    sleep stage (NREM/REM) with sleep time per cell.
-
-    Args:
-        events: list of event dicts from psgscoring
-        hypno: list of stage labels per 30-s epoch
-        position_data: dict with 'epochs' key → list of position labels
-                       per 30-s epoch, or None
-        sf_pos: not used (epochs are 30s)
-        tst_hours: total sleep time in hours
-
-    Returns:
-        dict with keys like 'nrem_supine', 'nrem_nonsupine',
-        'rem_supine', 'rem_nonsupine', each containing:
-            sleep_min, n_events, mean_dur, ahi
-    """
-    cells = {
-        'nrem_supine': {'sleep_min': 0, 'events': [], 'n': 0},
-        'nrem_nonsupine': {'sleep_min': 0, 'events': [], 'n': 0},
-        'rem_supine': {'sleep_min': 0, 'events': [], 'n': 0},
-        'rem_nonsupine': {'sleep_min': 0, 'events': [], 'n': 0},
-    }
-
-    # Compute sleep time per cell from hypnogram + position
-    pos_epochs = position_data.get('epochs', []) if position_data else []
+    art = set(artifact_epochs or ())
+    cellen = {k: {'epochs': 0, 'dur': []} for k in _CELLEN}
+    per_epoch = {}
     for i, stage in enumerate(hypno):
-        if stage == 'W':
+        if i in art or i >= len(pos_per_epoch):
             continue
-        is_rem = (stage == 'R')
-        pos = pos_epochs[i] if i < len(pos_epochs) else 'unknown'
-        is_supine = (pos in ('supine', 'Supine', 0, '0'))
-
-        key = ('rem' if is_rem else 'nrem') + \
-              ('_supine' if is_supine else '_nonsupine')
-        cells[key]['sleep_min'] += 0.5  # 30-s epoch = 0.5 min
-
-    # Assign events to cells
+        k = _cel(stage, pos_per_epoch[i])
+        if k:
+            cellen[k]['epochs'] += 1
+            per_epoch[i] = k
     for ev in events:
-        stage = ev.get('stage', 'N2')
-        pos = ev.get('position', 'unknown')
-        is_rem = (stage == 'R')
-        is_supine = (pos in ('supine', 'Supine', 0, '0'))
+        if not _is_ahi_event(ev):
+            continue
+        try:
+            ep = int(ev.get('epoch', float(ev.get('onset_s', -1)) // 30))
+        except (TypeError, ValueError):
+            continue
+        k = per_epoch.get(ep)
+        if k:
+            cellen[k]['dur'].append(float(ev.get('duration_s', ev.get('duration', 0)) or 0))
 
-        key = ('rem' if is_rem else 'nrem') + \
-              ('_supine' if is_supine else '_nonsupine')
-        cells[key]['events'].append(ev)
-        cells[key]['n'] += 1
-
-    # Compute summary per cell
-    result = {}
-    for key, cell in cells.items():
-        sleep_h = cell['sleep_min'] / 60
-        evts = cell['events']
-        durations = [e.get('duration_s', 0) for e in evts]
-        result[key] = {
-            'sleep_min': round(cell['sleep_min']),
-            'n_events': cell['n'],
-            'mean_dur': round(sum(durations) / len(durations), 1)
-                        if durations else 0,
-            'ahi': round(cell['n'] / sleep_h, 1) if sleep_h > 0 else 0,
+    uit = {}
+    for k, c in cellen.items():
+        minuten = c['epochs'] * 0.5
+        n = len(c['dur'])
+        uit[k] = {
+            'sleep_min': minuten,
+            'n_events': n,
+            'mean_dur': round(sum(c['dur']) / n, 1) if n else None,
+            'ahi': round(n / (minuten / 60), 1) if minuten >= min_minutes else None,
         }
-
-    return result
+    return uit
 
 
 def draw_position_stage_table(story, events, hypno, position_data,
-                               sf_pos, tst_hours, t=None):
-    """
-    Draw the position × stage cross-table into the PDF story.
-
-    Args:
-        story: list of ReportLab flowables
-        t: translation function (optional); if None, English labels
-    """
+                              artifact_epochs=None, unit_per_hour='/h', t=None):
+    """Tabel houding × slaapstadium. Tekent niets als er geen houding per epoch is."""
     tr = t if t else lambda x, **kw: x
+    pos = (position_data or {}).get('pos_per_epoch') or []
+    if not pos or not hypno:
+        return False
+    drempel = float(((position_data or {}).get('summary') or {})
+                    .get('min_minutes_for_index') or 15.0)
+    ct = compute_position_stage_crosstab(events, hypno, pos, artifact_epochs, drempel)
+    if not any(c['sleep_min'] for c in ct.values()):
+        return False
 
-    ct = compute_position_stage_crosstab(
-        events, hypno, position_data, sf_pos, tst_hours)
+    def _g(v, fmt='{:.1f}'):
+        return fmt.format(v) if v is not None else '—'
 
     story.append(Paragraph(
-        tr('Respiratory events by sleep stage and body position'),
+        tr('pdf_pos_stage_title'),
         _subheading_style()))
-
-    # Header row
-    data = [[
-        '',
-        tr('NREM supine'),
-        tr('NREM non-supine'),
-        tr('REM supine'),
-        tr('REM non-supine'),
-    ]]
-
-    # Sleep time row
-    data.append([
-        tr('Sleep time (min)'),
-        str(ct['nrem_supine']['sleep_min']),
-        str(ct['nrem_nonsupine']['sleep_min']),
-        str(ct['rem_supine']['sleep_min']),
-        str(ct['rem_nonsupine']['sleep_min']),
-    ])
-
-    # Number of events
-    data.append([
-        tr('Respiratory events'),
-        str(ct['nrem_supine']['n_events']),
-        str(ct['nrem_nonsupine']['n_events']),
-        str(ct['rem_supine']['n_events']),
-        str(ct['rem_nonsupine']['n_events']),
-    ])
-
-    # Mean duration
-    data.append([
-        tr('Mean duration (s)'),
-        f"{ct['nrem_supine']['mean_dur']:.1f}",
-        f"{ct['nrem_nonsupine']['mean_dur']:.1f}",
-        f"{ct['rem_supine']['mean_dur']:.1f}",
-        f"{ct['rem_nonsupine']['mean_dur']:.1f}",
-    ])
-
-    # AHI per cell
-    data.append([
-        tr('AHI (/h)'),
-        f"{ct['nrem_supine']['ahi']:.1f}",
-        f"{ct['nrem_nonsupine']['ahi']:.1f}",
-        f"{ct['rem_supine']['ahi']:.1f}",
-        f"{ct['rem_nonsupine']['ahi']:.1f}",
-    ])
+    data = [['', tr('NREM supine'), tr('NREM non-supine'),
+             tr('REM supine'), tr('REM non-supine')]]
+    data.append([tr('Sleep time (min)')] + [_g(ct[k]['sleep_min'], '{:.0f}') for k in _CELLEN])
+    data.append([tr('Respiratory events')] + [str(ct[k]['n_events']) for k in _CELLEN])
+    data.append([tr('Mean duration (s)')] + [_g(ct[k]['mean_dur']) for k in _CELLEN])
+    data.append([f"AHI ({unit_per_hour})"] + [_g(ct[k]['ahi']) for k in _CELLEN])
 
     col_w = [38*mm, 30*mm, 34*mm, 28*mm, 34*mm]
-    tbl = _make_table(data, col_widths=col_w)
-    story.append(KeepTogether([tbl]))
+    story.append(KeepTogether([_make_table(data, col_widths=col_w)]))
+    if any(c['ahi'] is None for c in ct.values()):
+        story.append(Paragraph(
+            tr('— : less than {n} min of sleep in this cell; no index.').format(n=f"{drempel:.0f}"),
+            ParagraphStyle('CtNote', fontSize=7, leading=9, textColor=DGRAY)))
     story.append(Spacer(1, 3*mm))
-
-    # Supine-dominance annotation
-    sup_ahi = ct['nrem_supine']['ahi'] + ct['rem_supine']['ahi']
-    nonsup_ahi = ct['nrem_nonsupine']['ahi'] + ct['rem_nonsupine']['ahi']
-    if nonsup_ahi > 0 and sup_ahi / nonsup_ahi >= 2.0:
-        story.append(Paragraph(
-            f"<b>{tr('Supine-dominant OSA')}</b>: "
-            f"{tr('supine AHI')} ({sup_ahi:.1f}/h) ≥ 2× "
-            f"{tr('non-supine AHI')} ({nonsup_ahi:.1f}/h). "
-            f"{tr('Positional therapy may be considered.')}",
-            _body_style()))
-        story.append(Spacer(1, 2*mm))
-
-    # REM-dominance annotation
-    rem_ahi = ct['rem_supine']['ahi'] + ct['rem_nonsupine']['ahi']
-    nrem_ahi = ct['nrem_supine']['ahi'] + ct['nrem_nonsupine']['ahi']
-    if nrem_ahi > 0 and rem_ahi / nrem_ahi >= 2.0:
-        rem_min = ct['rem_supine']['sleep_min'] + \
-                  ct['rem_nonsupine']['sleep_min']
-        story.append(Paragraph(
-            f"<b>{tr('REM-dominant OSA')}</b>: "
-            f"REM AHI ({rem_ahi:.1f}/h) ≥ 2× "
-            f"NREM AHI ({nrem_ahi:.1f}/h) "
-            f"({rem_min} {tr('min REM sleep')}).",
-            _body_style()))
-        story.append(Spacer(1, 2*mm))
+    return True
 
 
 # ═══════════════════════════════════════════════════════════════
 # 2. SNORING CROSS-TABLE
 # ═══════════════════════════════════════════════════════════════
 
-def draw_snoring_crosstab(story, snore_data, hypno, position_data,
-                           t=None):
+def compute_snoring_crosstab(rms_1s, hypno, pos_per_epoch):
+    """Aandeel van de slaaptijd met snurken per NREM/REM × ruglig/niet-ruglig.
+
+    Zelfde definitie als `analyze_snore` in psgscoring: een seconde telt als snurken wanneer
+    haar RMS boven het 60e percentiel van de hele opname ligt.
     """
-    Draw snoring percentage by position × stage.
+    rms = [float(v) for v in (rms_1s or [])]
+    if not rms:
+        return None
+    gesorteerd = sorted(rms)
+    # lineaire interpolatie, zoals numpy.percentile
+    pos60 = 0.6 * (len(gesorteerd) - 1)
+    lo = int(pos60)
+    hi = min(lo + 1, len(gesorteerd) - 1)
+    drempel = gesorteerd[lo] + (gesorteerd[hi] - gesorteerd[lo]) * (pos60 - lo)
 
-    Args:
-        snore_data: dict from psgscoring snoring analysis, must contain
-            'epochs' → boolean list (True = snoring) per 30-s epoch,
-            or 'snore_mask' → same
-    """
-    tr = t if t else lambda x, **kw: x
-
-    snore_epochs = snore_data.get('epochs',
-                   snore_data.get('snore_mask', []))
-    pos_epochs = position_data.get('epochs', []) if position_data else []
-
-    if not snore_epochs:
-        return
-
-    # Count snore/total per cell
-    cells = {}
-    for combo in ['nrem_supine', 'nrem_nonsupine',
-                   'rem_supine', 'rem_nonsupine']:
-        cells[combo] = {'snore': 0, 'total': 0}
-
+    cellen = {k: {'snore': 0, 'total': 0} for k in _CELLEN}
     for i, stage in enumerate(hypno):
-        if stage == 'W':
+        if i >= len(pos_per_epoch):
+            break
+        k = _cel(stage, pos_per_epoch[i])
+        if not k:
             continue
-        is_rem = (stage == 'R')
-        pos = pos_epochs[i] if i < len(pos_epochs) else 'unknown'
-        is_supine = (pos in ('supine', 'Supine', 0, '0'))
-        is_snoring = snore_epochs[i] if i < len(snore_epochs) else False
+        stuk = rms[i * 30:(i + 1) * 30]
+        cellen[k]['total'] += len(stuk)
+        cellen[k]['snore'] += sum(1 for v in stuk if v > drempel)
+    return cellen
 
-        key = ('rem' if is_rem else 'nrem') + \
-              ('_supine' if is_supine else '_nonsupine')
-        cells[key]['total'] += 1
-        if is_snoring:
-            cells[key]['snore'] += 1
 
-    def pct(key):
-        c = cells[key]
-        if c['total'] == 0:
+def draw_snoring_crosstab(story, snore_data, hypno, position_data, t=None):
+    """Tabel snurken × houding × stadium. Tekent niets zonder snurksignaal of houding."""
+    tr = t if t else lambda x, **kw: x
+    pos = (position_data or {}).get('pos_per_epoch') or []
+    cellen = compute_snoring_crosstab((snore_data or {}).get('rms_1s'), hypno, pos) \
+        if pos and hypno else None
+    if not cellen or not any(c['total'] for c in cellen.values()):
+        return False
+
+    def pct(*keys):
+        tot = sum(cellen[k]['total'] for k in keys)
+        if tot < 60:                      # minder dan een minuut: geen percentage
             return '—'
-        return f"{c['snore'] / c['total'] * 100:.0f}%"
+        return f"{sum(cellen[k]['snore'] for k in keys) / tot * 100:.0f} %"
 
     story.append(Paragraph(
         tr('Snoring by sleep stage and body position'),
         _subheading_style()))
-
     data = [
         ['', tr('Supine'), tr('Non-supine')],
-        [tr('NREM'), pct('nrem_supine'), pct('nrem_nonsupine')],
-        [tr('REM'), pct('rem_supine'), pct('rem_nonsupine')],
+        ['NREM', pct('nrem_supine'), pct('nrem_nonsupine')],
+        ['REM', pct('rem_supine'), pct('rem_nonsupine')],
+        ['TST', pct('nrem_supine', 'rem_supine'), pct('nrem_nonsupine', 'rem_nonsupine')],
     ]
-
-    # Add TST row
-    total_sup = cells['nrem_supine']['snore'] + cells['rem_supine']['snore']
-    total_sup_n = cells['nrem_supine']['total'] + cells['rem_supine']['total']
-    total_nonsup = cells['nrem_nonsupine']['snore'] + \
-                   cells['rem_nonsupine']['snore']
-    total_nonsup_n = cells['nrem_nonsupine']['total'] + \
-                     cells['rem_nonsupine']['total']
-    pct_sup = f"{total_sup/total_sup_n*100:.0f}%" if total_sup_n > 0 else '—'
-    pct_nonsup = f"{total_nonsup/total_nonsup_n*100:.0f}%" \
-                 if total_nonsup_n > 0 else '—'
-    data.append([tr('TST'), pct_sup, pct_nonsup])
-
-    col_w = [38*mm, 35*mm, 35*mm]
-    tbl = _make_table(data, col_widths=col_w)
-    story.append(KeepTogether([tbl]))
+    story.append(KeepTogether([_make_table(data, col_widths=[38*mm, 35*mm, 35*mm])]))
+    story.append(Paragraph(
+        tr('Share of sleep time with snoring.'),
+        ParagraphStyle('SnNote', fontSize=7, leading=9, textColor=DGRAY)))
     story.append(Spacer(1, 3*mm))
+    return True
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -348,63 +279,41 @@ def draw_snoring_crosstab(story, snore_data, hypno, position_data,
 # ═══════════════════════════════════════════════════════════════
 
 def compute_stage_latencies(hypno):
+    """Latentie tot het eerste epoch van elk stadium, in minuten.
+
+    Per stadium twee getallen: vanaf het begin van de opname (zo rekent YASA `Lat_REM`, de
+    REM-latentie in de AASM-tabel van het verslag) en vanaf het inslapen (de AASM-definitie van
+    de REM-latentie). None als het stadium niet voorkomt.
     """
-    Compute latency to each sleep stage from sleep onset.
-
-    Returns:
-        dict: {stage: latency_min} for N1, N2, N3, REM.
-        None if stage never reached.
-    """
-    # Find sleep onset (first non-W epoch)
-    onset_epoch = None
-    for i, s in enumerate(hypno):
-        if s != 'W':
-            onset_epoch = i
-            break
-
-    if onset_epoch is None:
-        return {'N1': None, 'N2': None, 'N3': None, 'R': None}
-
-    latencies = {}
-    for target in ['N1', 'N2', 'N3', 'R']:
-        first_epoch = None
-        for i, s in enumerate(hypno):
-            if s == target:
-                first_epoch = i
-                break
-        if first_epoch is not None and first_epoch >= onset_epoch:
-            latencies[target] = round(
-                (first_epoch - onset_epoch) * 30 / 60, 1)
-        elif first_epoch is not None:
-            latencies[target] = 0.0
+    onset = next((i for i, s in enumerate(hypno) if s in ('N1', 'N2', 'N3', 'R')), None)
+    uit = {}
+    for doel in ('N1', 'N2', 'N3', 'R'):
+        eerste = next((i for i, s in enumerate(hypno) if s == doel), None)
+        if eerste is None or onset is None:
+            uit[doel] = None
         else:
-            latencies[target] = None
-
-    return latencies
+            uit[doel] = {'from_start': round(eerste * 0.5, 1),
+                         'from_onset': round((eerste - onset) * 0.5, 1)}
+    return uit
 
 
 def draw_stage_latencies(story, hypno, t=None):
-    """Draw stage-specific latency table."""
+    """Tabel met de latentie per stadium. Tekent niets als er geen slaap is."""
     tr = t if t else lambda x, **kw: x
-
     lats = compute_stage_latencies(hypno)
+    if not any(lats.values()):
+        return False
 
-    story.append(Paragraph(
-        tr('Sleep latencies'),
-        _subheading_style()))
-
-    data = [
-        [tr('Stage'), tr('Latency (min)')],
-    ]
-    for stage, label in [('N1', 'N1'), ('N2', 'N2'),
-                          ('N3', 'N3'), ('R', 'REM')]:
-        val = lats.get(stage)
-        data.append([label, f"{val:.1f}" if val is not None else '—'])
-
-    col_w = [30*mm, 30*mm]
-    tbl = _make_table(data, col_widths=col_w)
-    story.append(KeepTogether([tbl]))
+    story.append(Paragraph(tr('Sleep latencies'), _subheading_style()))
+    data = [[tr('Stage'), tr('From recording start (min)'), tr('From sleep onset (min)')]]
+    for stage, label in (('N1', 'N1'), ('N2', 'N2'), ('N3', 'N3'), ('R', 'REM')):
+        v = lats[stage]
+        data.append([label,
+                     f"{v['from_start']:.1f}" if v else '—',
+                     f"{v['from_onset']:.1f}" if v else '—'])
+    story.append(KeepTogether([_make_table(data, col_widths=[30*mm, 45*mm, 45*mm])]))
     story.append(Spacer(1, 3*mm))
+    return True
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -729,60 +638,3 @@ def draw_spo2_bands(story, spo2_summary, tib_min, t=None):
     tbl = _make_table(data, col_widths=col_w)
     story.append(KeepTogether([tbl]))
     story.append(Spacer(1, 3*mm))
-
-
-# ═══════════════════════════════════════════════════════════════
-# INTEGRATION GUIDE
-# ═══════════════════════════════════════════════════════════════
-"""
-In generate_pdf_report.py, add calls at the appropriate sections:
-
-# After existing respiratory events table:
-draw_position_stage_table(
-    story, events=resp_events, hypno=hypno,
-    position_data=position_results, sf_pos=1,
-    tst_hours=tst_hours, t=t)
-
-# After existing snoring section:
-draw_snoring_crosstab(
-    story, snore_data=snore_results, hypno=hypno,
-    position_data=position_results, t=t)
-
-# In sleep architecture section (after SOL):
-draw_stage_latencies(story, hypno=hypno, t=t)
-
-# After existing SpO2 table:
-draw_spo2_bands(
-    story, spo2_summary=spo2_results['summary'],
-    tib_min=tib_min, t=t)
-
-# New section after all analyses:
-draw_ess_section(
-    story, results=full_results, ess=study.get('ess'), t=t)
-
-# Final section:
-draw_conclusion_section(
-    story, clinical_notes=study.get('clinical_notes'), t=t)
-
-# Also add ESS to the upload form / analysis parameters:
-#   - New optional field in the UI: ESS score (0-24)
-#   - Stored in study metadata: study['ess'] = int or None
-#   - Passed through to PDF generation
-
-# i18n keys to add (449 existing + ~25 new):
-#   'Respiratory events by sleep stage and body position'
-#   'NREM supine' / 'NREM non-supine' / 'REM supine' / 'REM non-supine'
-#   'Sleep time (min)' / 'Respiratory events' / 'Mean duration (s)'
-#   'Supine-dominant OSA' / 'REM-dominant OSA'
-#   'Positional therapy may be considered.'
-#   'Snoring by sleep stage and body position'
-#   'Sleep latencies'
-#   'Symptom assessment and severity profile'
-#   'OSAS severity profile' / 'OSAS code'
-#   'Oxygen deficit' / 'Sleep disruption' / 'Apnea frequency' / 'Symptoms'
-#   'positional' / 'REM-dominant' / 'central component'
-#   'Clinical assessment' / 'Overall assessment' / 'Conclusion'
-#   'Recommendations' / 'Physician signature' / 'Date'
-#   'Time in saturation bands' / 'SpO₂ range' / 'Duration (min)'
-#   '% of recording'
-"""

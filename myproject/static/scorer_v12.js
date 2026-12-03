@@ -521,8 +521,13 @@ class HypnoScorer {
       if (data.success) {
         this.statusLabel.textContent = "✅ " + this.lang.saved;
         this.statusLabel.className   = "text-success small mt-1 mb-0 text-end";
-        // Herlaad na 2s om nieuw PDF-rapport te tonen
-        setTimeout(() => window.location.reload(), 2000);
+        // De analyse draait opnieuw op het gecorrigeerde hypnogram; dat duurt minuten.
+        // Pas herladen wanneer ze klaar is, anders toont de pagina nog het oude verslag.
+        if (data.rq_id) {
+          await this._waitForReanalysis();
+        } else {
+          setTimeout(() => window.location.reload(), 2000);
+        }
       } else {
         throw new Error(data.error || "Server error");
       }
@@ -533,6 +538,32 @@ class HypnoScorer {
 
     this.saveBtn.disabled    = false;
     this.saveBtn.innerHTML   = `💾 ${this.lang.save}`;
+  }
+
+  async _waitForReanalysis() {
+    const tekst = { nl:"Opgeslagen. De analyse wordt herberekend…",
+                    fr:"Enregistré. Nouvelle analyse en cours…",
+                    en:"Saved. Re-running the analysis…",
+                    de:"Gespeichert. Die Analyse wird neu berechnet…" };
+    const mislukt = { nl:"Opgeslagen, maar de herberekening is mislukt.",
+                      fr:"Enregistré, mais le recalcul a échoué.",
+                      en:"Saved, but the re-analysis failed.",
+                      de:"Gespeichert, aber die Neuberechnung ist fehlgeschlagen." };
+    const taal = Object.keys(I18N).find(k => I18N[k] === this.lang) || "nl";
+    this.statusLabel.textContent = "⏳ " + tekst[taal];
+    for (;;) {
+      await new Promise(r => setTimeout(r, 4000));
+      let st;
+      try {
+        st = await (await fetch(`/api/scoring/${this.jobId}/status`)).json();
+      } catch (e) { continue; }          // netwerkhapering: blijven wachten
+      if (st.done || st.status === "none") { window.location.reload(); return; }
+      if (st.failed || st.status === "error") {
+        this.statusLabel.textContent = "❌ " + mislukt[taal];
+        this.statusLabel.className   = "text-danger small mt-1 mb-0 text-end";
+        return;
+      }
+    }
   }
 
   // ── Publieke methoden ────────────────────────────────────────────────────
