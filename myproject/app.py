@@ -93,7 +93,7 @@ from hypno_timeline import timeline_of
 # Pneumo-analyse (nieuw v7.1)
 from pneumo_analysis import detect_channels as pneumo_detect_channels
 from redis import Redis
-from result_shape import normalize_results, report_language
+from result_shape import normalize_results, report_language, with_rem_latency
 from rq import Queue
 from rq.job import Job as RQJob  # `Job` is de DB-tabel; dit is de RQ-job
 from rq.job import NoSuchJobError
@@ -2533,6 +2533,10 @@ def show_results(job_id):
     _require_job_access(job_id)
     # Een polygrafie (en elk ouder resultaat) mist blokken waar het sjabloon op rekent.
     data   = normalize_results(_load_results(job_id))
+    _ss = data.get("sleep_statistics")
+    if isinstance(_ss, dict) and isinstance(_ss.get("stats"), dict):
+        # Naast YASA's Lat_REM (vanaf begin opname) de REM-latentie vanaf het inslapen (AASM).
+        _ss["stats"] = with_rem_latency(_ss["stats"])
     pneumo = data.get("pneumo", {})
     # v0.26.0: het profielrapport is een apart onderzoeksdocument. De pagina
     # toont de link alleen als het bestand er is, en de aanvraagknop alleen als
@@ -3858,26 +3862,9 @@ def download_fhir(job_id):
 @login_required
 @job_access_required
 def score_editor(job_id):
-    """Epoch-per-epoch scorer zonder EDF-viewer (v10)."""
-    data = _load_results(job_id)
-    pat  = data.get("patient_info", {})
-    tl   = timeline_of(data)
-    hypno = data.get("staging", {}).get("hypnogram", [])
-    if not hypno and tl:
-        hypno = [ep.get("stage", "W") for ep in tl]
-    corr_path = os.path.join(app.config["UPLOAD_FOLDER"], f"{job_id}_corrections.json")
-    active_hypno = hypno
-    if os.path.exists(corr_path):
-        with open(corr_path) as f:
-            active_hypno = json.load(f).get("hypnogram", hypno)
-    stats = data.get("sleep_statistics", {}).get("stats", {})
-    n     = len(active_hypno)
-    return render_template("score_editor.html",
-        job_id=job_id, ai_stages=hypno, active_stages=active_hypno,
-        n_epochs=n, duration_h=f"{n*30/3600:.1f}" if n else "—",
-        patient_name=" ".join(filter(None,[pat.get("patient_name",""),
-                                           pat.get("patient_firstname","")])) or None,
-        stats=stats)
+    """De oude epoch-editor (v10). Zijn script `scorer_v10.js` bestaat niet meer: de pagina
+    opende zonder editor. De gecombineerde editor doet hetzelfde, mét signalen."""
+    return redirect(url_for("score_v12", job_id=job_id))
 
 
 @app.route("/score_v12/<job_id>")

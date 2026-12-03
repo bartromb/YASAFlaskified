@@ -11,7 +11,7 @@ from datetime import date
 import matplotlib
 from hypno_timeline import timeline_of
 from i18n import t
-from result_shape import recording_minutes
+from result_shape import recording_minutes, rem_latency_from_onset
 from version import PSGSCORING_VERSION as _PSGSCORING_VERSION
 from version import __version__ as _APP_VERSION
 
@@ -272,6 +272,22 @@ def _hhmm(sec):
     except (TypeError, ValueError):
         return "?"
     return f"{sec // 3600:02d}:{(sec % 3600) // 60:02d}"
+
+
+def _detector_unavailable(blok: dict, lang: str, stage: str | None = None) -> str:
+    """Waarom een detector niets opleverde, in de taal van het verslag.
+
+    YASA weigert met "None of the stages specified in `include` are present in hypno" als het
+    gevraagde stadium niet voorkomt. Dat is geen fout maar een uitkomst, en het woord "None" op
+    een Nederlands verslag leest als een lege waarde.
+    """
+    fout = str(blok.get("error") or "")
+    if blok.get("no_stage") or fout.startswith("None of the stages"):
+        naam = blok.get("no_stage") or stage
+        if naam:
+            return t("pdf_no_stage_epochs", lang).format(stage=naam)
+        return t("pdf_no_stage_epochs_generic", lang)
+    return f"{t('pdf_not_available', lang)}: {_leeg(blok, 'error')}"
 
 
 def _report_hypnogram(results) -> list:
@@ -1752,7 +1768,9 @@ def _aasm_tbl(stats, lang="nl"):
         ["SME",                               _vp("SME"),"—",""],
         [t("pdf_sol",lang),                   _vm("SOL"),"—","< 30 min"],
         ["WASO",                              _vm("WASO"),"—","< 30 min"],
-        [t("pdf_rem_lat",lang),               _v(stats,"Lat_REM",fmt="{:.0f}")+" min","—","< 120 min"],
+        # Vanaf het inslapen (AASM), niet vanaf het begin van de opname zoals YASA's Lat_REM.
+        [t("pdf_rem_lat",lang),
+         _v({"x": rem_latency_from_onset(stats)}, "x", fmt="{:.0f}")+" min","—","< 120 min"],
         ["N1",                                _vm("N1"), _vp("%N1"),"2–5%"],
         ["N2",                                _vm("N2"), _vp("%N2"),"45–55%"],
         ["N3",                                _vm("N3"), _vp("%N3"),"15–20%"],
@@ -2791,7 +2809,7 @@ def generate_pdf_report(results:dict, output_path:str,
             # YASA-veldnamen vallen door.
             story.append(_tbl([t("pdf_channel",lang)]+[t(k.replace("_"," ").capitalize(), lang) for k in keys],rows))
       else:
-        story.append(Paragraph(f"{t('pdf_not_available', lang)}: {_leeg(spd, 'error')}",styles["SM"]))
+        story.append(Paragraph(_detector_unavailable(spd, lang),styles["SM"]))
       sp(0.12)
 
       # ── 4. SLOW WAVES ──────────────────────────────────────────
@@ -2806,7 +2824,7 @@ def generate_pdf_report(results:dict, output_path:str,
             rows=[[_detector_row_label(s)]+[_rnd(s.get(k)) for k in keys] for s in summ]
             story.append(_tbl([t("pdf_channel",lang)]+[t(k.replace("_"," ").capitalize(), lang) for k in keys],rows))
       else:
-        story.append(Paragraph(f"{t('pdf_not_available', lang)}: {_leeg(sw, 'error')}",styles["SM"]))
+        story.append(Paragraph(_detector_unavailable(sw, lang, "N3"),styles["SM"]))
       sp(0.12)
 
       # ── 5. REM ─────────────────────────────────────────────────
@@ -2835,7 +2853,7 @@ def generate_pdf_report(results:dict, output_path:str,
         except (TypeError, ValueError):
             pass
       else:
-        story.append(Paragraph(f"{t('pdf_not_available', lang)}: {_leeg(rem, 'error')}",styles["SM"]))
+        story.append(Paragraph(_detector_unavailable(rem, lang, "REM"),styles["SM"]))
       sp(0.12)
 
       # ── 6. BANDVERMOGEN ────────────────────────────────────────

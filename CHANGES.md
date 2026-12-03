@@ -1,3 +1,18 @@
+# v0.40.5 — 2026-12-03 — REM-latentie vanaf het inslapen, leesbare zin bij een nacht zonder N3, oude editorroute
+
+**Geen wijziging aan psgscoring (pin blijft 0.40.1); de scoring is ongewijzigd.**
+
+- **REM-latentie.** Het verslag toonde YASA's `Lat_REM`: vanaf het begin van de opname, dus met
+  de inslaaplatentie erin, naast de norm "< 120 min" die voor de AASM-definitie geldt. Het toont
+  nu de latentie vanaf het inslapen (`Lat_REM` − `SOL`). Het getal wordt dus kleiner, met de
+  inslaaplatentie. Excel en de resultatenpagina tonen beide: `Lat_REM` (YASA) en
+  `Lat_REM_onset`. Opgeslagen resultaten hoeven niet herrekend te worden.
+- **Nacht zonder N3 of zonder REM.** Onder Trage golven en REM stond de Engelse YASA-melding
+  "None of the stages specified…". Er staat nu "Geen N3 in deze opname; de detectie is niet
+  uitgevoerd." in de taal van het verslag. Een echte fout blijft als fout leesbaar.
+- **`/score/<job>`.** De oude epoch-editor laadde een script dat niet meer bestaat en opende
+  zonder editor. De route verwijst nu naar de gecombineerde editor; het sjabloon is weg.
+
 # v0.40.4 — 2026-12-03 — hypnogramcorrectie herberekent de analyse, drie verslagtabellen verschijnen, polygrafie zonder EEG-arousals
 
 **Geen wijziging aan psgscoring (pin blijft 0.40.1).** Twee punten veranderen wat er berekend

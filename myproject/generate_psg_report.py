@@ -28,6 +28,7 @@ from reportlab.platypus import (
     Table,
     TableStyle,
 )
+from result_shape import rem_latency_from_onset
 from version import __version__ as _APP_VERSION
 
 matplotlib.use("Agg")
@@ -479,7 +480,7 @@ def generate_psg_report(
         ["Sleep Latency N1 [m]",        v(stats, "Lat_N1")],
         ["Sleep Latency N2 [m]",        v(stats, "Lat_N2")],
         ["Deep Sleep Latency [m]",      v(stats, "Lat_N3")],
-        ["REM Latency [m]",             v(stats, "Lat_REM")],
+        ["REM Latency [m]",             v({"x": rem_latency_from_onset(stats)}, "x")],
         ["Total Sleep Period (SPT)",    v(stats, "SPT", suffix=" min")],
         ["WASO [m]",                    v(stats, "WASO")],
         ["Time in Bed (TIB) [m]",      v(stats, "TIB")],

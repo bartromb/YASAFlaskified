@@ -8,7 +8,7 @@ from openpyxl import Workbook
 from openpyxl.chart import RadarChart, Reference
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
-from result_shape import normalize_results
+from result_shape import normalize_results, with_rem_latency
 
 # ── Kleuren (hex zonder #) ──
 BG_BLAUW   = "1A3A5C"
@@ -195,7 +195,9 @@ def build_stats_sheet(wb, results):
     start = sheet_title(ws, "Slaapstatistieken — AASM Normen", span=3)
     write_header_row(ws, start, ["Parameter", "Waarde", "Eenheid"], span=3)
     r = start + 1
-    for k, v in stats.items():
+    # Lat_REM is YASA's latentie vanaf het begin van de opname; Lat_REM_onset is de
+    # REM-latentie vanaf het inslapen (AASM), het getal dat op het verslag staat.
+    for k, v in with_rem_latency(stats).items():
         unit = _stat_unit(k)
         write_data_row(ws, r, [k, safe(v), unit])
         r += 1

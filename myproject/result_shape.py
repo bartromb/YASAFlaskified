@@ -82,3 +82,33 @@ def report_language(results: dict | None, upload_folder: str | None = None,
         except (OSError, ValueError):
             taal = None
     return taal or (results.get("patient_info") or {}).get("lang") or default
+
+
+def rem_latency_from_onset(stats: dict | None):
+    """REM-latentie volgens de AASM: van het inslapen tot het eerste REM-epoch, in minuten.
+
+    YASA's `Lat_REM` telt vanaf het begin van de opname en bevat dus de inslaaplatentie. Tot
+    0.40.4 stond dat getal als "REM-latentie" op het verslag, naast de norm "< 120 min" die voor
+    de AASM-definitie geldt. None als een van beide ontbreekt (geen REM, geen slaap).
+    """
+    import math
+    try:
+        lat = float((stats or {}).get("Lat_REM"))
+        sol = float((stats or {}).get("SOL"))
+    except (TypeError, ValueError):
+        return None
+    if math.isnan(lat) or math.isnan(sol):
+        return None
+    return round(max(lat - sol, 0.0), 1)
+
+
+def with_rem_latency(stats: dict | None) -> dict:
+    """De statistieken met `Lat_REM_onset` direct na `Lat_REM`; het origineel blijft ongewijzigd."""
+    uit = {}
+    for k, v in (stats or {}).items():
+        if k == "Lat_REM_onset":
+            continue
+        uit[k] = v
+        if k == "Lat_REM":
+            uit["Lat_REM_onset"] = rem_latency_from_onset(stats)
+    return uit

@@ -962,6 +962,16 @@ def get_translation(key: str, lang: str = None) -> str:
 # v0.8.37: Additional multilingual keys for PDF report
 _PDF_KEYS = {
     "pdf_not_available": {"nl": "Niet beschikbaar", "fr": "Non disponible", "en": "Not available", "de": "Nicht verfügbar"},
+    "pdf_no_stage_epochs": {
+        "nl": "Geen {stage} in deze opname; de detectie is niet uitgevoerd.",
+        "fr": "Pas de {stage} dans cet enregistrement ; la détection n'a pas été effectuée.",
+        "en": "No {stage} in this recording; detection was not run.",
+        "de": "Kein {stage} in dieser Aufzeichnung; die Erkennung wurde nicht durchgeführt."},
+    "pdf_no_stage_epochs_generic": {
+        "nl": "Het vereiste slaapstadium komt in deze opname niet voor; de detectie is niet uitgevoerd.",
+        "fr": "Le stade de sommeil requis est absent de cet enregistrement ; la détection n'a pas été effectuée.",
+        "en": "The required sleep stage does not occur in this recording; detection was not run.",
+        "de": "Das erforderliche Schlafstadium kommt in dieser Aufzeichnung nicht vor; die Erkennung wurde nicht durchgeführt."},
     "pdf_overcounting_corrections": {"nl": "Overschatting-correctie", "fr": "Corrections de surestimation", "en": "Over-counting corrections", "de": "Überzählungskorrekturen"},
     "pdf_correction": {"nl": "Correctie", "fr": "Correction", "en": "Correction", "de": "Korrektur"},
     "pdf_impact": {"nl": "Impact", "fr": "Impact", "en": "Impact", "de": "Auswirkung"},
