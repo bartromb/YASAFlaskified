@@ -9,10 +9,12 @@
   <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
       <h2 class="mb-0">🧠 {{ t('sleep_analysis_report') }}</h2>
-      <small class="text-muted">Job: {{ job_id }} &nbsp;·&nbsp;
-        Kanaal: <strong>{{ data.meta.eeg_channel }}</strong> &nbsp;·&nbsp;
-        Duur: <strong>{{ data.meta.duration_min }} min</strong> &nbsp;·&nbsp;
-        YASA v{{ data.meta.yasa_version }}
+      <small class="text-muted">Job: {{ job_id }}
+        {%- if data.meta.eeg_channel %} &nbsp;·&nbsp;
+        {{ t('pdf_channel') }}: <strong>{{ data.meta.eeg_channel }}</strong>{% endif %} &nbsp;·&nbsp;
+        {{ t('duration') }}: <strong>{{ data.meta.duration_min }} min</strong>
+        {%- if data.meta.yasa_version %} &nbsp;·&nbsp;
+        YASA v{{ data.meta.yasa_version }}{% endif %}
       </small>
     </div>
     <div>

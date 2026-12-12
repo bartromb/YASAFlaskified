@@ -204,7 +204,7 @@ def test_the_rip_block_uses_prefixed_locals():
     import generate_pdf_report as G
     src = inspect.getsource(G)
     block = src[src.index("RIP-PAARPOORT"):]
-    block = block[:block.index("v0.8.22: Signal quality per channel")]
+    block = block[:block.index("── 8. RESPIRATOIR")]   # het dode 7b-blok erna is geschrapt (blok 5)
     assigned = set(re.findall(r"^\s+(_[a-z_]+) =", block, re.M))
     assert assigned, "geen lokale toewijzingen gevonden — is het blok er nog?"
     assert all(n.startswith("_rip_") for n in assigned), (

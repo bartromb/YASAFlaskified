@@ -119,7 +119,7 @@ def test_posa_niet_geclaimd_bij_onherkende_houdingscodering(tmp_path):
     """Rapport 91a67fa3: de caveat zei "POSA-fenotype niet bepaalbaar", maar
     voorpagina, fenotypeblok en Besluit beweerden POSA alle drie."""
     txt = _pdf_text_low = _render(_results(pos_method="levels"), tmp_path)
-    assert "vs non-supine" not in txt, (
+    assert "vs. niet-ruglig" not in txt, (
         "een supine/non-supine-claim hoort niet in een rapport waarvan de "
         "houdingscodering niet herkend is")
     assert "niet bepaalbaar" in txt
@@ -134,7 +134,7 @@ def test_posa_niet_geclaimd_bij_onherkende_houdingscodering(tmp_path):
 
 def test_posa_wel_geclaimd_bij_gecodeerde_houding(tmp_path):
     txt = _render(_results(pos_method="coded"), tmp_path)
-    assert "vs non-supine" in txt, (
+    assert "vs. niet-ruglig" in txt, (
         "bij herkende codering moet de POSA-claim juist blijven staan")
 
 

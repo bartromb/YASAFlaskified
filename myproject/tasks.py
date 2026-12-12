@@ -27,7 +27,6 @@ import mne
 import numpy as np
 import pandas as pd
 
-# from generate_psg_report import generate_psg_report  # PSG = PDF (portrait)
 from generate_edfplus import generate_edfplus
 from generate_excel_report import generate_excel_report
 from generate_pdf_report import generate_pdf_report
@@ -1177,81 +1176,6 @@ def _collect_errors(results: dict) -> list:
         if not d.get("success", True) and d.get("error"):
             errors.append(f"pneumo.{mod}: {d['error']}")
     return errors
-
-
-def _extract_patient_info(raw, config_pat: dict,
-                           recording_start: str = None) -> dict:
-    """
-    Extraheer patiëntgegevens uit EDF header + handmatige invoer.
-    raw mag None zijn (bijv. bij regenerate_with_corrections).
-    """
-    subject_info = {}
-    meas_date    = None
-    dur_str      = "—"
-    if raw is not None:
-        subject_info = raw.info.get("subject_info") or {}
-        meas_date    = raw.info.get("meas_date")
-        dur_s        = raw.times[-1]
-        dur_str      = f"{int(dur_s//3600):02d}:{int((dur_s%3600)//60):02d}:00"
-    tib_start    = meas_date.strftime("%d-%m-%Y %H:%M:%S") if meas_date else "—"
-    rec_date     = recording_start or (
-        meas_date.strftime("%d-%m-%Y") if meas_date else "—")
-
-    # EDF patiëntgegevens: MNE slaat op in subject_info
-    edf_name = subject_info.get("his_id", "")
-    edf_id   = str(subject_info.get("id", ""))
-    edf_sex  = subject_info.get("sex", None)  # 1=male, 2=female in MNE
-    edf_bday = subject_info.get("birthday", None)
-    edf_hand = subject_info.get("hand", None)
-
-    # Geslacht mapping
-    sex_map = {1: "M", 2: "V", None: "—"}
-    sex_str = sex_map.get(edf_sex, "—")
-
-    # Geboortedatum
-    dob_str = "—"
-    if edf_bday:
-        try:
-            from datetime import date
-            if isinstance(edf_bday, date):
-                dob_str = edf_bday.strftime("%d-%m-%Y")
-            else:
-                dob_str = str(edf_bday)
-        except Exception:
-            dob_str = str(edf_bday)
-
-    # Handmatige invoer overschrijft EDF (als niet leeg)
-    def pick(manual_key, edf_val, default="—"):
-        manual = config_pat.get(manual_key, "").strip()
-        if manual:
-            return manual
-        return edf_val if edf_val else default
-
-    return {
-        "patient_name":      pick("patient_name", edf_name, "Unknown"),
-        "dob":               pick("dob", dob_str),
-        "sex":               pick("sex", sex_str),
-        "patient_id":        pick("patient_id", edf_id),
-        "bmi":               config_pat.get("bmi", "—"),
-        "weight_kg":         config_pat.get("weight_kg", "—"),
-        "height_cm":         config_pat.get("height_cm", "—"),
-        "recording_date":    rec_date,
-        "recording_start":   tib_start,
-        "recording_end":     "—",
-        "tib_start":         tib_start,
-        "tib_end":           "—",
-        "tib_artefact":      "—",
-        "tib_duration":      dur_str,
-        "duration_recorded": dur_str,
-        "diagnosis":         config_pat.get("diagnosis", ""),
-        "comments":          config_pat.get("comments", ""),
-        "scorer":            config_pat.get("scorer", ""),
-        "institution":       config_pat.get("institution", ""),
-        # v0.8.37: klinische velden
-        "ess":               config_pat.get("ess") or None,
-        "indication":        config_pat.get("indication", ""),
-        "referring_physician": config_pat.get("referring_physician", ""),
-    }
 
 
 def _json_serializer(obj):

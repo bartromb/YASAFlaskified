@@ -32,9 +32,8 @@ os.environ.setdefault("YASAFLASKIFIED_SECRET_KEY", "test-secret-key-not-for-prod
 def _disable_rate_limiting():
     """
     flask-limiter gebruikt Redis als storage en raakt het bij élk verzoek;
-    in een testrun is er geen Redis. Het moet via het Limiter-object:
-    YASAFLASKIFIED_ENABLE_RATE_LIMITING=0 werkt niet, want _cfg() geeft de
-    string "0" terug en die is truthy.
+    in een testrun is er geen Redis. Het gaat hier via het Limiter-object; sinds blok 5 van
+    de codelezing van 11-12-2026 zet YASAFLASKIFIED_ENABLE_RATE_LIMITING=0 hem ook uit.
     """
     from app import limiter
     limiter.enabled = False

@@ -33,7 +33,7 @@
     <div class="card-body p-4 p-md-5">
       <h4 class="mb-1">{{ t('upload_card_title') }}</h4>
       <p class="text-muted small mb-4">
-        {{ t('upload_card_sub') }}
+        {{ t('upload_card_sub').format(max=MAX_UPLOAD_MB) }}
       </p>
 
       <form method="POST" action="/upload" enctype="multipart/form-data" id="uploadForm">

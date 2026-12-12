@@ -284,7 +284,7 @@ Poort 8071 hoeft **niet** open te staan — Nginx routeert intern.
 |---|---|---|
 | `SECRET_KEY` | — | **Verplicht wijzigen.** Flask sessie-encryptie |
 | `ADMIN_PASSWORD` | — | **Verplicht wijzigen.** Wachtwoord admin-account |
-| `MAX_CONTENT_LENGTH` | 524288000 (500 MB) | Max EDF-bestandsgrootte |
+| `MAX_CONTENT_LENGTH` | 2147483648 (2 GB) | Max bestandsgrootte (EDF/BDF). Niet in `config.json.example` gezet: de standaard van de app geldt |
 | `SESSION_LIFETIME_HOURS` | 24 | Automatisch uitloggen na inactiviteit |
 | `SESSION_COOKIE_SECURE` | true | HTTPS vereist (zet op `false` bij lokaal testen) |
 | `JOB_TIMEOUT_SECONDS` | 900 | Max analysetijd per EDF (15 min) |
@@ -409,11 +409,16 @@ Herstart na wijziging: `docker compose restart app worker`
 
 ### Upload mislukt (413 error)
 
+De app aanvaardt standaard 2 GB (`MAX_CONTENT_LENGTH`). De uploadpagina stuurt het bestand in
+brokken van 2 MB, dus de proxygrens ziet nooit het hele bestand. Een 413 komt dan van een
+`MAX_CONTENT_LENGTH` die in `instance/config.json` lager is gezet, of van een
+`client_max_body_size` in de proxy die kleiner is dan één brok. Verhogen, bijvoorbeeld:
+
 ```json
-"MAX_CONTENT_LENGTH": 1073741824
+"MAX_CONTENT_LENGTH": 4294967296
 ```
 
-En in `nginx-host/slaapkliniek.conf`:
+En zo nodig in `nginx-host/slaapkliniek.conf` (staat op 520M):
 ```nginx
 client_max_body_size 1024M;
 ```

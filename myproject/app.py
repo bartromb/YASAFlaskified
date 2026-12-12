@@ -165,6 +165,18 @@ def _cfg(key, default=None):
     return config.get(key, default)
 
 
+_UIT = ("", "0", "false", "no", "off", "nee", "uit")
+
+
+def _cfg_bool(key, default=True) -> bool:
+    """Een schakelaar uit config of omgeving. De omgeving levert tekst, en de tekst "0" is
+    in Python waar: zonder deze lezer was een schakelaar via de omgeving niet uit te zetten."""
+    waarde = _cfg(key, default)
+    if isinstance(waarde, str):
+        return waarde.strip().lower() not in _UIT
+    return bool(waarde)
+
+
 # v0.38.7: landingspagina met twee tegels ("Onderzoek aanvragen" voor
 # verwijzers, "EDF analyseren" voor slaapprofessionals) -- alleen op de hosts
 # hieronder. Op sleepai.be/.eu (internationaal, onderzoek) blijft "/" de
@@ -296,7 +308,7 @@ except Exception as _e:
 queue = Queue(connection=redis_conn)
 
 # Rate limiting
-if _cfg("ENABLE_RATE_LIMITING", True):
+if _cfg_bool("ENABLE_RATE_LIMITING", True):
     limiter = Limiter(
         app=app,
         key_func=get_remote_address,
@@ -483,7 +495,7 @@ class EDFProcessingError(Exception):
 
 
 def validate_password_strength(password):
-    if not _cfg("REQUIRE_STRONG_PASSWORDS", True):
+    if not _cfg_bool("REQUIRE_STRONG_PASSWORDS", True):
         return True, "Password accepted"
     if len(password) < 8:
         return False, "Password must be at least 8 characters long"
@@ -862,6 +874,7 @@ def requires_role(*roles):
                                       session.get("lang", "en")), "danger")
                 return redirect(url_for("upload_file"))
             return f(*args, **kwargs)
+        decorated._role_gate = roles      # voor de metatest: deze route draagt een rolpoort
         return decorated
     return decorator
 
@@ -1388,10 +1401,8 @@ def logout():
 
 @app.route("/register", methods=["GET","POST"])
 @login_required
+@requires_role("admin")
 def register():
-    if current_user.username != "admin":
-        flash(get_translation("admin_only", session.get("lang","en")), "danger")
-        return redirect(url_for("upload_file"))
     if request.method == "POST":
         username = request.form.get("username")
         password = request.form.get("password")
@@ -2674,7 +2685,6 @@ def api_job_status(job_id):
 @job_access_required
 def show_results(job_id):
     """Uitgebreide resultatenpagina: YASA-tabs + pneumo-sectie."""
-    _require_job_access(job_id)
     # Een polygrafie (en elk ouder resultaat) mist blokken waar het sjabloon op rekent.
     data   = normalize_results(_load_results(job_id))
     _ss = data.get("sleep_statistics")
@@ -2729,7 +2739,6 @@ def event_review(job_id):
         select_review_events,
     )
 
-    _require_job_access(job_id)
     data   = _load_results(job_id)
     pneumo = data.get("pneumo", {}) or {}
 
@@ -2791,7 +2800,6 @@ def event_review_verdict(job_id):
     """
     from event_review import ALG_REJECTED, ALG_SCORED, VERDICTS, save_verdict
 
-    _require_job_access(job_id)
     req = request.get_json(silent=True) or {}
     try:
         onset_s = float(req.get("onset_s"))
@@ -2862,7 +2870,6 @@ def _serve_fresh_report(job_id, path, gen_fn, download_name, mimetype, kind):
 @job_access_required
 def download_pdf(job_id):
     """Download PDF-rapport. (Re)genereert wanneer verouderd t.o.v. results."""
-    _require_job_access(job_id)
     pdf_path = os.path.join(app.config["UPLOAD_FOLDER"], f"{job_id}_rapport.pdf")
 
     def _gen():
@@ -2890,7 +2897,6 @@ def request_profile_comparison(job_id):
     Opnieuw stagen zou 90 s kosten en kan een ánder hypnogram opleveren --
     dan zou het profielrapport iets vergelijken dat niet in het rapport staat.
     """
-    _require_job_access(job_id)
     lang = session.get("lang", "en")
 
     study = _resolved_study_set(current_user)
@@ -2953,7 +2959,6 @@ def download_profile_report(job_id):
     De bestandsnaam draagt het woord "onderzoek", want een PDF wordt
     doorgestuurd op zijn naam.
     """
-    _require_job_access(job_id)
     path = os.path.join(app.config["UPLOAD_FOLDER"],
                         f"{job_id}_profielrapport.pdf")
     if not os.path.exists(path):
@@ -2972,7 +2977,6 @@ def download_profile_report(job_id):
 @job_access_required
 def download_excel(job_id):
     """Download Excel-rapport. (Re)genereert wanneer verouderd t.o.v. results."""
-    _require_job_access(job_id)
     xlsx_path = os.path.join(app.config["UPLOAD_FOLDER"], f"{job_id}_rapport.xlsx")
 
     def _gen():
@@ -2994,7 +2998,6 @@ def download_psg(job_id):
     PSG-rapport = zelfde als PDF-rapport (portrait A4, AASM-conform).
     Redirect naar PDF-download.
     """
-    _require_job_access(job_id)
     return redirect(url_for("download_pdf", job_id=job_id))
 
 
@@ -3006,7 +3009,6 @@ def delete_study(job_id):
     Admin: mag alles verwijderen.
     Andere gebruikers: alleen eigen studies.
     """
-    _require_job_access(job_id)
     upload_folder = app.config["UPLOAD_FOLDER"]
     lang = session.get("lang", "en")
 
@@ -3132,7 +3134,6 @@ def reanalyze_study(job_id):
     Zoekt het originele EDF-bestand, zet het in Redis,
     en stuurt door naar kanaalkeuze.
     """
-    _require_job_access(job_id)
     upload_folder = app.config["UPLOAD_FOLDER"]
     lang = session.get("lang", "en")
 
@@ -3157,7 +3158,6 @@ def reanalyze_study(job_id):
 @job_access_required
 def download_edfplus(job_id):
     """Download gescoord EDF+ bestand. Genereert on-the-fly als niet aanwezig."""
-    _require_job_access(job_id)
     upload_folder = app.config["UPLOAD_FOLDER"]
     scored_path = os.path.join(upload_folder, f"{job_id}_scored.edf")
 
@@ -3219,7 +3219,6 @@ def download_edfplus(job_id):
 @csrf.exempt
 def api_edfplus_status(job_id):
     """Check of EDF+ bestand beschikbaar is."""
-    _require_job_access(job_id)
     edf_path = os.path.join(app.config["UPLOAD_FOLDER"], f"{job_id}_scored.edf")
     return jsonify({
         "ready": os.path.exists(edf_path),
@@ -3466,7 +3465,6 @@ def api_save_conclusion(job_id):
 @job_access_required
 def edit_report(job_id):
     """Rapport-editor pagina."""
-    _require_job_access(job_id)
     return render_template("report_editor.html", job_id=job_id)
 
 
@@ -3476,7 +3474,6 @@ def edit_report(job_id):
 @csrf.exempt
 def api_get_report(job_id):
     """Haal alle bewerkbare rapportgegevens op."""
-    _require_job_access(job_id)
     data = _load_results(job_id)
     # v0.8.11: site config meegeven voor header-velden defaults
     site_cfg = {}
@@ -3504,7 +3501,6 @@ def api_save_report(job_id):
     Sla alle rapportgegevens op, update results JSON,
     regenereer PDF en EDF+.
     """
-    _require_job_access(job_id)
     if _job_busy(job_id):
         return _busy_response()
     req = request.get_json(force=True)
@@ -3604,7 +3600,6 @@ def api_save_report(job_id):
 @csrf.exempt
 def api_pneumo_results(job_id):
     """JSON API — enkel pneumologische analyseresultaten."""
-    _require_job_access(job_id)
     data = _load_results(job_id)
     return jsonify(data.get("pneumo", {}))
 
@@ -3618,7 +3613,6 @@ def api_detected_channels(job_id):
     Geeft auto-gedetecteerde respiratoire kanalen terug voor een job.
     Bruikbaar voor UI-feedback na kanaalkeuze.
     """
-    _require_job_access(job_id)
     data     = _load_results(job_id)
     pneumo   = data.get("pneumo", {})
     channels = pneumo.get("meta", {}).get("channels_used", {})
@@ -3632,7 +3626,6 @@ def api_detected_channels(job_id):
 @csrf.exempt
 def api_results(job_id):
     """JSON API — volledige analyseresultaten."""
-    _require_job_access(job_id)
     return jsonify(_load_results(job_id))
 
 
@@ -3961,7 +3954,6 @@ def dashboard():
 @job_access_required
 def download_fhir(job_id):
     """FHIR R4 DiagnosticReport export als JSON."""
-    _require_job_access(job_id)
     try:
         from fhir_export import results_to_fhir
         data     = _load_results(job_id)
@@ -3994,7 +3986,6 @@ def score_editor(job_id):
 @job_access_required
 def score_v12(job_id):
     """Gecombineerde scorer + EDF-viewer + event-overlay (v12)."""
-    _require_job_access(job_id)
     data = _load_results(job_id)
     pat  = data.get("patient_info", {})
     tl   = timeline_of(data)
@@ -4106,7 +4097,6 @@ def api_scoring_status(job_id):
 @job_access_required
 @csrf.exempt
 def api_edf_info(job_id):
-    _require_job_access(job_id)
     try:
         from edf_api import edf_info
         return jsonify(edf_info(job_id, app.config["UPLOAD_FOLDER"]))
@@ -4122,7 +4112,6 @@ def api_edf_info(job_id):
 @job_access_required
 @csrf.exempt
 def api_edf_epoch(job_id, epoch_idx):
-    _require_job_access(job_id)
     try:
         from edf_api import edf_epoch
         channels_param = request.args.get("channels")
@@ -4143,7 +4132,6 @@ def api_edf_epoch(job_id, epoch_idx):
 @job_access_required
 @csrf.exempt
 def api_edf_epochs(job_id, start, end):
-    _require_job_access(job_id)
     try:
         from edf_api import edf_multi_epoch
         channels_param = request.args.get("channels")
@@ -4166,7 +4154,6 @@ def api_edf_epochs(job_id, start, end):
 @job_access_required
 @csrf.exempt
 def api_edf_events_epoch(job_id, epoch_idx):
-    _require_job_access(job_id)
     try:
         from event_api import events_for_epoch
         evs = events_for_epoch(job_id, app.config["UPLOAD_FOLDER"], epoch_idx)
@@ -4181,7 +4168,6 @@ def api_edf_events_epoch(job_id, epoch_idx):
 @job_access_required
 @csrf.exempt
 def api_edf_events_all(job_id):
-    _require_job_access(job_id)
     try:
         from event_api import EVENT_TYPES, _calc_stats, _get_tst_hours, load_events
         events = load_events(job_id, app.config["UPLOAD_FOLDER"])
@@ -4199,7 +4185,6 @@ def api_edf_events_all(job_id):
 @job_access_required
 @csrf.exempt
 def api_edf_events_toggle(job_id):
-    _require_job_access(job_id)
     if _job_busy(job_id):
         return _busy_response()
     try:

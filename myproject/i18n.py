@@ -36,7 +36,6 @@ TRANSLATIONS = {
     "username":             {"nl":"Gebruikersnaam",  "fr":"Nom d'utilisateur","en":"Username"},
     "password":             {"nl":"Wachtwoord",      "fr":"Mot de passe",     "en":"Password"},
     "current_password":     {"nl":"Huidig wachtwoord","fr":"Mot de passe actuel","en":"Current password"},
-    "new_password":         {"nl":"Nieuw wachtwoord","fr":"Nouveau mot de passe","en":"New password"},
     "confirm_password":     {"nl":"Bevestig wachtwoord","fr":"Confirmer le mot de passe","en":"Confirm password"},
     "login_success":        {"nl":"Aanmelding geslaagd!","fr":"Connexion réussie !","en":"Login successful!"},
     "login_failed":         {"nl":"Ongeldige gebruikersnaam of wachtwoord.",
@@ -71,13 +70,11 @@ TRANSLATIONS = {
                              "fr":"Droits insuffisants pour cette page.",
                              "en":"Insufficient rights for this page."},
     "site":                 {"nl":"Site / Ziekenhuis","fr":"Site / Hôpital",  "en":"Site / Hospital"},
-    "all_sites":            {"nl":"Alle sites",      "fr":"Tous les sites",   "en":"All sites"},
     "no_site_assigned":     {"nl":"Geen site toegewezen","fr":"Aucun site attribué","en":"No site assigned"},
 
     # ── GEBRUIKERSBEHEER ────────────────────────────────────────────────────
     "add_user":             {"nl":"Gebruiker toevoegen","fr":"Ajouter un utilisateur","en":"Add user"},
     "delete_user":          {"nl":"Verwijderen",     "fr":"Supprimer",        "en":"Delete"},
-    "reset_password":       {"nl":"Wachtwoord resetten","fr":"Réinitialiser mot de passe","en":"Reset password"},
     "user_created":         {"nl":"Gebruiker aangemaakt.","fr":"Utilisateur créé.","en":"User created."},
     "user_deleted":         {"nl":"Gebruiker verwijderd.","fr":"Utilisateur supprimé.","en":"User deleted."},
     "user_exists":          {"nl":"Gebruikersnaam bestaat al.","fr":"Ce nom d'utilisateur existe déjà.","en":"Username already exists."},
@@ -90,7 +87,6 @@ TRANSLATIONS = {
     "assign_site":          {"nl":"Site toewijzen",  "fr":"Attribuer un site","en":"Assign site"},
 
     # ── SITEBEHEER ──────────────────────────────────────────────────────────
-    "site_name":            {"nl":"Sitenaam",        "fr":"Nom du site",      "en":"Site name"},
     "site_address":         {"nl":"Adres",           "fr":"Adresse",          "en":"Address"},
     "site_email":           {"nl":"E-mail",          "fr":"E-mail",           "en":"E-mail"},
     "site_phone":           {"nl":"Telefoon",        "fr":"Téléphone",        "en":"Phone"},
@@ -102,27 +98,21 @@ TRANSLATIONS = {
     "site_deleted":         {"nl":"Site verwijderd.","fr":"Site supprimé.",   "en":"Site deleted."},
 
     # ── UPLOAD ──────────────────────────────────────────────────────────────
-    "upload_title":         {"nl":"EDF-bestand uploaden","fr":"Télécharger un fichier EDF","en":"Upload EDF file"},
     "select_file":          {"nl":"Bestand selecteren","fr":"Sélectionner un fichier","en":"Select file"},
     "start_upload":         {"nl":"Upload starten",  "fr":"Démarrer le téléchargement","en":"Start upload"},
     "uploading":            {"nl":"Bezig met uploaden…","fr":"Téléchargement en cours…","en":"Uploading…"},
     "upload_complete":      {"nl":"Upload voltooid.",  "fr":"Téléchargement terminé.","en":"Upload complete."},
-    "file_too_large":       {"nl":"Bestand te groot.","fr":"Fichier trop volumineux.","en":"File too large."},
 
     # ── KANALEN ─────────────────────────────────────────────────────────────
     "channel_select_title": {"nl":"Kanaalkeuze & patiëntgegevens",
                              "fr":"Sélection des canaux et données patient",
                              "en":"Channel selection & patient data"},
     "eeg_channel":          {"nl":"EEG-kanaal (primair)","fr":"Canal EEG (primaire)","en":"EEG channel (primary)"},
-    "eog_channel":          {"nl":"EOG-kanaal",       "fr":"Canal EOG",         "en":"EOG channel"},
-    "emg_channel":          {"nl":"EMG-kanaal",       "fr":"Canal EMG",         "en":"EMG channel"},
     "extra_eeg_channels":   {"nl":"Extra EEG-kanalen","fr":"Canaux EEG supplémentaires","en":"Extra EEG channels"},
     "file":                 {"nl":"Bestand",          "fr":"Fichier",           "en":"File"},
     "channels_found":       {"nl":"kanalen gevonden", "fr":"canaux trouvés",    "en":"channels found"},
-    "start_analysis":       {"nl":"Analyse starten",  "fr":"Lancer l'analyse",  "en":"Start analysis"},
 
     # ── PATIËNTGEGEVENS ─────────────────────────────────────────────────────
-    "patient_data":         {"nl":"Patiëntgegevens",  "fr":"Données patient",   "en":"Patient data"},
     "patient_name":         {"nl":"Achternaam",        "fr":"Nom de famille",    "en":"Last name"},
     "patient_firstname":    {"nl":"Voornaam",          "fr":"Prénom",            "en":"First name"},
     "patient_id":           {"nl":"Patiënt-ID",        "fr":"ID patient",        "en":"Patient ID"},
@@ -131,11 +121,7 @@ TRANSLATIONS = {
     "sex_m":                {"nl":"Man",               "fr":"Homme",             "en":"Male"},
     "sex_f":                {"nl":"Vrouw",             "fr":"Femme",             "en":"Female"},
     "bmi":                  {"nl":"BMI",               "fr":"IMC",               "en":"BMI"},
-    "weight":               {"nl":"Gewicht (kg)",      "fr":"Poids (kg)",        "en":"Weight (kg)"},
-    "height":               {"nl":"Lengte (cm)",       "fr":"Taille (cm)",       "en":"Height (cm)"},
     "diagnosis":            {"nl":"Diagnose",          "fr":"Diagnostic",        "en":"Diagnosis"},
-    "comments":             {"nl":"Opmerkingen",       "fr":"Commentaires",      "en":"Comments"},
-    "scorer":               {"nl":"Scorer",            "fr":"Scoreur",           "en":"Scorer"},
     "institution":          {"nl":"Instelling",        "fr":"Établissement",     "en":"Institution"},
     "recording_date":       {"nl":"Opnamedatum",       "fr":"Date d'enregistrement","en":"Recording date"},
 
@@ -184,11 +170,8 @@ TRANSLATIONS = {
                              "fr":"Rapport d'Analyse du Sommeil",
                              "en":"Sleep Analysis Report"},
     "view_report":          {"nl":"Bekijk rapport",   "fr":"Voir le rapport",   "en":"View report"},
-    "download_excel":       {"nl":"Download Excel",   "fr":"Télécharger Excel", "en":"Download Excel"},
     "download_psg":         {"nl":"Download PSG",     "fr":"Télécharger PSG",   "en":"Download PSG"},
-    "download_fhir":        {"nl":"Download FHIR",    "fr":"Télécharger FHIR",  "en":"Download FHIR"},
     "generate_edfplus":     {"nl":"Genereer EDF+",    "fr":"Générer EDF+",      "en":"Generate EDF+"},
-    "download_edfplus":     {"nl":"Download EDF+",    "fr":"Télécharger EDF+",  "en":"Download EDF+"},
     "download_json":        {"nl":"Download JSON",    "fr":"Télécharger JSON",  "en":"Download JSON"},
     "manual_scoring":       {"nl":"Manueel scoren",   "fr":"Scoring manuel",    "en":"Manual scoring"},
 
@@ -223,7 +206,6 @@ TRANSLATIONS = {
     "ahi":                  {"nl":"AHI",              "fr":"IAH",               "en":"AHI"},
     "oahi":                 {"nl":"OAHI",             "fr":"IOAH",              "en":"OAHI"},
     "severity":             {"nl":"Ernst",            "fr":"Sévérité",          "en":"Severity"},
-    "normal":               {"nl":"Normaal",          "fr":"Normal",            "en":"Normal"},
     "mild_osa":             {"nl":"Mild OSA",         "fr":"SAOS léger",        "en":"Mild OSA"},
     "moderate_osa":         {"nl":"Matig OSA",        "fr":"SAOS modéré",       "en":"Moderate OSA"},
     "severe_osa":           {"nl":"Ernstig OSA",      "fr":"SAOS sévère",       "en":"Severe OSA"},
@@ -248,9 +230,7 @@ TRANSLATIONS = {
 
     # ── DASHBOARD ───────────────────────────────────────────────────────────
     "patient_overview":     {"nl":"Patiëntenoverzicht","fr":"Aperçu des patients","en":"Patient overview"},
-    "total_studies":        {"nl":"Totaal studies",   "fr":"Total études",      "en":"Total studies"},
     "analyses_ready":       {"nl":"Analyses klaar",   "fr":"Analyses terminées","en":"Analyses ready"},
-    "osa_detected":         {"nl":"OSA gedetecteerd", "fr":"SAOS détecté",      "en":"OSA detected"},
     "search_placeholder":   {"nl":"Zoek op naam, ID, datum…",
                              "fr":"Rechercher par nom, ID, date…",
                              "en":"Search by name, ID, date…"},
@@ -297,9 +277,6 @@ TRANSLATIONS = {
 
     # ── FOUT & STATUS ───────────────────────────────────────────────────────
     "not_available":        {"nl":"Niet beschikbaar", "fr":"Non disponible",    "en":"Not available"},
-    "error_occurred":       {"nl":"Er is een fout opgetreden.",
-                             "fr":"Une erreur s'est produite.",
-                             "en":"An error occurred."},
     "session_expired":      {"nl":"Sessie verlopen. Probeer opnieuw.",
                              "fr":"Session expirée. Veuillez réessayer.",
                              "en":"Session expired. Please try again."},
@@ -323,8 +300,6 @@ TRANSLATIONS = {
     "status_busy":               {"nl": "Bezig", "fr": "En cours", "en": "In progress"},
     "study_not_found":           {"nl": "Studie niet gevonden.", "fr": "Étude introuvable.", "en": "Study not found."},
     "study_deleted":             {"nl": "Studie en alle bijhorende bestanden verwijderd.", "fr": "Étude et tous les fichiers associés supprimés.", "en": "Study and all associated files deleted."},
-    "confirm_delete_study":      {"nl": "Weet u zeker dat u deze studie wilt verwijderen? Dit kan niet ongedaan worden.", "fr": "Êtes-vous sûr de vouloir supprimer cette étude ? Cette action est irréversible.", "en": "Are you sure you want to delete this study? This cannot be undone."},
-    "delete_study":              {"nl": "Verwijderen", "fr": "Supprimer", "en": "Delete"},
     "conclusion":                {"nl": "Besluit", "fr": "Conclusion", "en": "Conclusion"},
     "auto_conclusion":           {"nl": "Automatisch besluit", "fr": "Conclusion automatique", "en": "Auto conclusion"},
     "save_conclusion":           {"nl": "Besluit opslaan & PDF genereren", "fr": "Enregistrer conclusion & générer PDF", "en": "Save conclusion & generate PDF"},
@@ -338,8 +313,6 @@ TRANSLATIONS = {
     "zoom_out":                  {"nl": "Uitzoomen", "fr": "Dézoomer", "en": "Zoom out"},
     "zoom_fit":                  {"nl": "Volledige studie", "fr": "Étude complète", "en": "Full study"},
     # ── v13: missing keys fix ──
-    "actions": {'nl': 'Acties', 'fr': 'Actions', 'en': 'Actions'},
-    "address": {'nl': 'Adres', 'fr': 'Adresse', 'en': 'Address'},
     "all_statistics": {'nl': 'Alle statistieken', 'fr': 'Toutes les statistiques', 'en': 'All statistics'},
     "analysis_failed": {'nl': 'Analyse mislukt', 'fr': 'Analyse échouée', 'en': 'Analysis failed'},
     "analysis_history": {'nl': 'Analysegeschiedenis', 'fr': 'Historique des analyses', 'en': 'Analysis history'},
@@ -361,8 +334,6 @@ TRANSLATIONS = {
     "clear_selection": {'nl': 'Wis selectie', 'fr': 'Effacer la sélection', 'en': 'Clear selection'},
     "clinical_usability_title": {'nl': 'Klinische bruikbaarheid', 'fr': 'Utilité clinique', 'en': 'Clinical usability'},
     "confidence": {'nl': 'Betrouwbaarheid', 'fr': 'Fiabilité', 'en': 'Confidence'},
-    "cycle": {'nl': 'Cyclus', 'fr': 'Cycle', 'en': 'Cycle'},
-    "date": {'nl': 'Datum', 'fr': 'Date', 'en': 'Date'},
     "date_of_birth": {'nl': 'Geboortedatum', 'fr': 'Date de naissance', 'en': 'Date of birth'},
     "deep_sleep": {'nl': 'Diepe slaap', 'fr': 'Sommeil profond', 'en': 'Deep sleep'},
     "default_time_note": {'nl': 'Indien leeg, wordt een standaardtijd (22:00) gebruikt.', 'fr': 'Si vide, une heure par défaut (22:00) sera utilisée.', 'en': 'If empty, a default time (22:00) will be used.'},
@@ -370,7 +341,6 @@ TRANSLATIONS = {
     "desat_pct": {'nl': 'Desat %', 'fr': 'Désat %', 'en': 'Desat %'},
     "detection_failed": {'nl': 'detectie mislukt', 'fr': 'détection échouée', 'en': 'detection failed'},
     "dur_s": {'nl': 'Duur (s)', 'fr': 'Durée (s)', 'en': 'Duration (s)'},
-    "duration": {'nl': 'Duur', 'fr': 'Durée', 'en': 'Duration'},
     "eeg_primary_desc": {'nl': 'Hoofd-EEG voor staging (bv. C4-M1, C3-M2)', 'fr': 'EEG principal pour le staging (ex. C4-M1, C3-M2)', 'en': 'Main EEG for staging (e.g. C4-M1, C3-M2)'},
     "emg_desc": {'nl': 'Spieractiviteit voor staging', 'fr': 'Activité musculaire pour le staging', 'en': 'Muscle activity for staging'},
     "eog_desc": {'nl': 'Oogbewegingen voor REM-detectie', 'fr': 'Mouvements oculaires pour la détection REM', 'en': 'Eye movements for REM detection'},
@@ -393,12 +363,10 @@ TRANSLATIONS = {
     "min_spo2": {'nl': 'Min SpO2', 'fr': 'SpO2 minimum', 'en': 'Min SpO2'},
     "minimum": {'nl': 'Minimum', 'fr': 'Minimum', 'en': 'Minimum'},
     "mixed": {'nl': 'Gemengd', 'fr': 'Mixte', 'en': 'Mixed'},
-    "name": {'nl': 'Naam', 'fr': 'Nom', 'en': 'Name'},
     "no_analyses_yet": {'nl': 'Nog geen analyses', 'fr': 'Aucune analyse', 'en': 'No analyses yet'},
     "no_data": {'nl': 'Geen data', 'fr': 'Pas de données', 'en': 'No data'},
     "nrem_rem_transitions": {'nl': 'NREM → REM Transities', 'fr': 'Transitions NREM → REM', 'en': 'NREM → REM Transitions'},
     "obstructive": {'nl': 'Obstructief', 'fr': 'Obstructif', 'en': 'Obstructive'},
-    "optional": {'nl': 'optioneel', 'fr': 'facultatif', 'en': 'optional'},
     "other_file": {'nl': 'Ander bestand uploaden', 'fr': 'Télécharger un autre fichier', 'en': 'Upload another file'},
     # Scoring profile
     "scoring_profile_title": {'nl': 'Scoring profiel', 'fr': 'Profil de scoring', 'en': 'Scoring Profile'},
@@ -474,7 +442,6 @@ TRANSLATIONS = {
     "respiratory_arousals": {'nl': 'Respiratoire arousals', 'fr': 'Arousals respiratoires', 'en': 'Respiratory arousals'},
     "respiratory_summary": {'nl': 'Respiratoire samenvatting', 'fr': 'Résumé respiratoire', 'en': 'Respiratory summary'},
     "rule1b_reinstated": {'nl': 'Rule 1B heractivaties (arousal)', 'fr': 'Réactivations Rule 1B (arousal)', 'en': 'Rule 1B reinstatements (arousal)'},
-    "select_all": {'nl': 'Alles selecteren', 'fr': 'Tout sélectionner', 'en': 'Select all'},
     "sleep_cycles_detected": {'nl': 'slaapcycli gedetecteerd', 'fr': 'cycles de sommeil détectés', 'en': 'sleep cycles detected'},
     "slow_waves_detected": {'nl': 'trage golven gedetecteerd', 'fr': 'ondes lentes détectées', 'en': 'slow waves detected'},
     "spindles_detected": {'nl': 'spindels gedetecteerd', 'fr': 'fuseaux détectés', 'en': 'spindles detected'},
@@ -489,7 +456,6 @@ TRANSLATIONS = {
     "total_events": {'nl': 'Totaal events', 'fr': 'Total événements', 'en': 'Total events'},
     "total_lms": {'nl': 'Totaal LMs', 'fr': 'Total MJ', 'en': 'Total LMs'},
     "total_rem_duration": {'nl': 'Totale REM duur', 'fr': 'Durée REM totale', 'en': 'Total REM duration'},
-    "unknown_error": {'nl': 'Onbekende fout.', 'fr': 'Erreur inconnue.', 'en': 'Unknown error.'},
     "upload_to_start": {'nl': 'Upload een EDF-bestand om te beginnen.', 'fr': 'Téléchargez un fichier EDF pour commencer.', 'en': 'Upload an EDF file to get started.'},
     "value": {'nl': 'Waarde', 'fr': 'Valeur', 'en': 'Value'},
     "weight_kg": {'nl': 'Gewicht (kg)', 'fr': 'Poids (kg)', 'en': 'Weight (kg)'},
@@ -547,100 +513,22 @@ TRANSLATIONS = {
 
     # Conclusion headings
     "concl_diagnosis":  {"nl": "Diagnose",      "fr": "Diagnostic",  "en": "Diagnosis"},
-    "concl_conclusion": {"nl": "Besluit",       "fr": "Conclusion",  "en": "Conclusion"},
-    "concl_treatment":  {"nl": "Behandelingssuggesties", "fr": "Suggestions de traitement", "en": "Treatment suggestions"},
-    "concl_suggestion": {"nl": "Suggestie",     "fr": "Suggestion",  "en": "Suggestion"},
 
     # Normal
-    "concl_normal_title":   {"nl": "Besluit: Normaal polysomnogram.",
-                             "fr": "Conclusion : Polysomnogramme normal.",
-                             "en": "Conclusion: Normal polysomnogram."},
-    "concl_normal_body":    {"nl": "Geen aanwijzingen voor obstructief slaapapneusyndroom (OSAS). Normale slaaparchitectuur. Geen klinisch significante periodieke beenbewegingen.",
-                             "fr": "Pas de signe de syndrome d'apnée obstructive du sommeil (SAOS). Architecture du sommeil normale. Pas de mouvements périodiques des jambes cliniquement significatifs.",
-                             "en": "No evidence of obstructive sleep apnea syndrome (OSAS). Normal sleep architecture. No clinically significant periodic limb movements."},
 
     # Mild OSAS
-    "concl_mild_title":     {"nl": "Besluit: Mild obstructief slaapapneusyndroom (mild OSAS).",
-                             "fr": "Conclusion : Syndrome d'apnée obstructive du sommeil léger (SAOS léger).",
-                             "en": "Conclusion: Mild obstructive sleep apnea syndrome (mild OSAS)."},
-    "concl_mild_body":      {"nl": "Mild OSAS met beperkte slaapfragmentatie.",
-                             "fr": "SAOS léger avec fragmentation limitée du sommeil.",
-                             "en": "Mild OSAS with limited sleep fragmentation."},
-    "concl_mild_tx":        {"nl": "Positietherapie (vermijden rugligging). Mandibulair repositieapparaat (MRA) overwegen. Slaaphygiëne optimaliseren.",
-                             "fr": "Thérapie positionnelle (éviter le décubitus dorsal). Envisager un appareil de repositionnement mandibulaire (ARM). Optimiser l'hygiène du sommeil.",
-                             "en": "Positional therapy (avoid supine position). Consider mandibular advancement device (MAD). Optimize sleep hygiene."},
 
     # Moderate OSAS
-    "concl_mod_title":      {"nl": "Besluit: Matig obstructief slaapapneusyndroom (matig OSAS).",
-                             "fr": "Conclusion : Syndrome d'apnée obstructive du sommeil modéré (SAOS modéré).",
-                             "en": "Conclusion: Moderate obstructive sleep apnea syndrome (moderate OSAS)."},
-    "concl_mod_body":       {"nl": "Matig OSAS met slaapfragmentatie.",
-                             "fr": "SAOS modéré avec fragmentation du sommeil.",
-                             "en": "Moderate OSAS with sleep fragmentation."},
-    "concl_mod_tx":         {"nl": "CPAP-therapie aanbevolen (eerste keuze). Alternatief: mandibulair repositieapparaat (MRA) bij CPAP-intolerantie. Positietherapie als adjuvante behandeling.",
-                             "fr": "Thérapie CPAP recommandée (premier choix). Alternative : appareil de repositionnement mandibulaire (ARM) en cas d'intolérance au CPAP. Thérapie positionnelle en traitement adjuvant.",
-                             "en": "CPAP therapy recommended (first-line). Alternative: mandibular advancement device (MAD) if CPAP-intolerant. Positional therapy as adjunct."},
 
     # Severe OSAS
-    "concl_sev_title":      {"nl": "Besluit: Ernstig obstructief slaapapneusyndroom (ernstig OSAS).",
-                             "fr": "Conclusion : Syndrome d'apnée obstructive du sommeil sévère (SAOS sévère).",
-                             "en": "Conclusion: Severe obstructive sleep apnea syndrome (severe OSAS)."},
-    "concl_sev_body":       {"nl": "Ernstig OSAS met significante slaapfragmentatie.",
-                             "fr": "SAOS sévère avec fragmentation significative du sommeil.",
-                             "en": "Severe OSAS with significant sleep fragmentation."},
-    "concl_sev_tx":         {"nl": "CPAP-therapie strikt aanbevolen (eerste keuze, dringend). Bij ernstige desaturaties: evaluatie voor zuurstoftherapie overwegen. KNO-evaluatie voor chirurgische opties bij anatomische obstructie.",
-                             "fr": "Thérapie CPAP strictement recommandée (premier choix, urgent). En cas de désaturations sévères : envisager une évaluation pour oxygénothérapie. Évaluation ORL pour options chirurgicales en cas d'obstruction anatomique.",
-                             "en": "CPAP therapy strictly recommended (first-line, urgent). For severe desaturations: consider evaluation for oxygen therapy. ENT evaluation for surgical options in anatomical obstruction."},
-    "concl_sev_desat":      {"nl": "Significante nocturne desaturaties.",
-                             "fr": "Désaturations nocturnes significatives.",
-                             "en": "Significant nocturnal desaturations."},
 
     # Weight
-    "concl_weight":         {"nl": "Gewichtsreductie sterk aanbevolen.",
-                             "fr": "Perte de poids fortement recommandée.",
-                             "en": "Weight reduction strongly recommended."},
-    "concl_weight_essential":{"nl": "Gewichtsreductie essentieel.",
-                             "fr": "Perte de poids essentielle.",
-                             "en": "Weight reduction essential."},
 
     # PLM
-    "concl_plm_title":      {"nl": "Periodieke beenbewegingen tijdens slaap (PLMS).",
-                             "fr": "Mouvements périodiques des jambes pendant le sommeil (MPJS).",
-                             "en": "Periodic limb movements during sleep (PLMS)."},
-    "concl_plm_body":       {"nl": "Klinisch significante periodieke beenbewegingen.",
-                             "fr": "Mouvements périodiques des jambes cliniquement significatifs.",
-                             "en": "Clinically significant periodic limb movements."},
-    "concl_plm_tx":         {"nl": "IJzerstatus (ferritine) controleren. Bij ferritine < 75 µg/L: ijzersuppletie. Bij persisterende klachten: dopamine-agonist overwegen.",
-                             "fr": "Contrôler le statut en fer (ferritine). Si ferritine < 75 µg/L : supplémentation en fer. En cas de plaintes persistantes : envisager un agoniste dopaminergique.",
-                             "en": "Check iron status (ferritin). If ferritin < 75 µg/L: iron supplementation. For persistent symptoms: consider dopamine agonist."},
 
     # Insomnia
-    "concl_insomnia_title":  {"nl": "Aanwijzingen voor insomnie.",
-                             "fr": "Indices d'insomnie.",
-                             "en": "Signs of insomnia."},
-    "concl_insomnia_se":    {"nl": "slaapefficiëntie {se:.1f}% (normaal ≥85%)",
-                             "fr": "efficacité du sommeil {se:.1f}% (normal ≥85%)",
-                             "en": "sleep efficiency {se:.1f}% (normal ≥85%)"},
-    "concl_insomnia_tst":   {"nl": "TST {tst:.0f} min (verkort)",
-                             "fr": "TST {tst:.0f} min (réduit)",
-                             "en": "TST {tst:.0f} min (reduced)"},
-    "concl_insomnia_quality":{"nl": "Verminderde slaapkwaliteit",
-                             "fr": "Qualité de sommeil réduite",
-                             "en": "Reduced sleep quality"},
-    "concl_insomnia_tx":    {"nl": "Cognitieve gedragstherapie voor insomnie (CGT-i) is eerste keuze. Evaluatie slaaphygiëne. Medicamenteuze behandeling enkel op korte termijn.",
-                             "fr": "La thérapie cognitivo-comportementale pour l'insomnie (TCC-i) est le premier choix. Évaluation de l'hygiène du sommeil. Traitement médicamenteux uniquement à court terme.",
-                             "en": "Cognitive behavioral therapy for insomnia (CBT-I) is first-line. Sleep hygiene evaluation. Pharmacotherapy only short-term."},
 
     # Cheyne-Stokes
-    "concl_csr_title":      {"nl": "Cheyne-Stokes respiratie (CSR) gedetecteerd.",
-                             "fr": "Respiration de Cheyne-Stokes (RCS) détectée.",
-                             "en": "Cheyne-Stokes respiration (CSR) detected."},
-    "concl_csr_body":       {"nl": "Cyclische crescendo-decrescendo ademhaling.",
-                             "fr": "Respiration cyclique crescendo-decrescendo.",
-                             "en": "Cyclic crescendo-decrescendo breathing pattern."},
-    "concl_csr_tx":         {"nl": "Verwijzing cardiologie aanbevolen. Echocardiografie ter evaluatie van linkerventrikel-functie. Overweeg adaptieve servo-ventilatie (ASV).",
-                             "fr": "Orientation cardiologie recommandée. Échocardiographie pour évaluation de la fonction ventriculaire gauche. Envisager la ventilation auto-asservie (ASV).",
-                             "en": "Cardiology referral recommended. Echocardiography to evaluate left ventricular function. Consider adaptive servo-ventilation (ASV)."},
 
     # Report section headers
     "rpt_sleep_architecture": {"nl": "Slaaparchitectuur",     "fr": "Architecture du sommeil",  "en": "Sleep architecture"},
@@ -736,7 +624,6 @@ TRANSLATIONS = {
     "rpt_sec5":              {"nl": "5  REM Detectie", "fr": "5  Détection REM", "en": "5  REM Detection"},
     "rpt_sec6":              {"nl": "6  Spectrale Bandpower", "fr": "6  Puissance spectrale", "en": "6  Spectral Band Power"},
     "rpt_sec7":              {"nl": "7  Artefacten", "fr": "7  Artéfacts", "en": "7  Artifacts"},
-    "rpt_sec7b":             {"nl": "7b  Signaalkwaliteit & Confidence Review", "fr": "7b  Qualité du signal & Revue de confiance", "en": "7b  Signal Quality & Confidence Review"},
     "rpt_sec8":             {"nl": "8  Respiratoire Analyse  (AASM Rule 1A + 1B)", "fr": "8  Analyse respiratoire  (AASM Rule 1A + 1B)", "en": "8  Respiratory Analysis  (AASM Rule 1A + 1B)"},
     "rpt_sec8b":            {"nl": "8b  Arousals & RERA  (AASM 3.9)", "fr": "8b  Arousals & RERA  (AASM 3.9)", "en": "8b  Arousals & RERA  (AASM 3.9)"},
     "rpt_sec8c":             {"nl": "8c  Ademhalingsanalyse", "fr": "8c  Analyse respiratoire détaillée", "en": "8c  Breath-by-Breath Analysis"},
@@ -771,7 +658,7 @@ TRANSLATIONS = {
     # ── UPLOAD PAGINA (v0.8.11) ─────────────────────────────────────────────
     "upload_step1":         {"nl": "Stap 1 van 3 · EDF Upload", "fr": "Étape 1 sur 3 · Upload EDF", "en": "Step 1 of 3 · EDF Upload"},
     "upload_title":         {"nl": "Laad uw opname", "fr": "Chargez votre enregistrement", "en": "Upload your recording"},
-    "upload_subtitle":      {"nl": "European Data Format polysomnografie · max 500 MB", "fr": "European Data Format polysomnographie · max 500 Mo", "en": "European Data Format polysomnography · max 500 MB"},
+    "upload_subtitle":      {"nl": "European Data Format polysomnografie · max {max} MB", "fr": "European Data Format polysomnographie · max {max} Mo", "en": "European Data Format polysomnography · max {max} MB"},
     "upload_drop":          {"nl": "Polysomnografie-opname van elk PSG-apparaat", "fr": "Enregistrement polysomnographique de tout appareil PSG", "en": "Polysomnography recording from any PSG device"},
     "upload_channels":      {"nl": "Kanalen", "fr": "Canaux", "en": "Channels"},
     "upload_duration":      {"nl": "Duur", "fr": "Durée", "en": "Duration"},
@@ -802,10 +689,8 @@ TRANSLATIONS = {
     "address_placeholder":  {"nl": "Straat nr, postcode gemeente (optioneel)", "fr": "Rue n°, code postal ville (optionnel)", "en": "Street no, postal code city (optional)"},
 
     # ── PDF RAPPORT: patient info labels (v0.8.11) ──────────────────────────
-    "pdf_name":             {"nl": "Naam:", "fr": "Nom :", "en": "Name:"},
     "pdf_dob":              {"nl": "Geboortedatum:", "fr": "Date de naissance :", "en": "Date of birth:"},
     "pdf_age":              {"nl": "Leeftijd:", "fr": "Âge :", "en": "Age:"},
-    "pdf_sex":              {"nl": "Geslacht:", "fr": "Sexe :", "en": "Sex:"},
     "pdf_bmi":              {"nl": "BMI:", "fr": "IMC :", "en": "BMI:"},
     "pdf_patient_id":       {"nl": "Patiënt-ID:", "fr": "ID Patient :", "en": "Patient ID:"},
     "pdf_rec_date":         {"nl": "Opnamedatum:", "fr": "Date d'enregistrement :", "en": "Recording date:"},
@@ -828,11 +713,7 @@ TRANSLATIONS = {
     "pdf_recording_date":   {"nl": "Opnamedatum", "fr": "Date d'enregistrement", "en": "Recording date"},
     "pdf_technician":       {"nl": "Technicus", "fr": "Technicien", "en": "Technician"},
     "pdf_equipment":        {"nl": "Apparatuur", "fr": "Équipement", "en": "Equipment"},
-    "pdf_signal_quality":   {"nl": "Signaalkwaliteit", "fr": "Qualité du signal", "en": "Signal quality"},
     "pdf_channel":          {"nl": "Kanaal", "fr": "Canal", "en": "Channel"},
-    "pdf_quality":          {"nl": "Kwaliteit", "fr": "Qualité", "en": "Quality"},
-    "pdf_montage_warnings": {"nl": "Montage-waarschuwingen", "fr": "Avertissements montage", "en": "Montage warnings"},
-    "pdf_ref":              {"nl": "Ref", "fr": "Réf", "en": "Ref"},
     "pdf_normal":           {"nl": "Normaal", "fr": "Normal", "en": "Normal"},
     "pdf_se":               {"nl": "Slaapefficiëntie (SE)", "fr": "Efficacité du sommeil (SE)", "en": "Sleep Efficiency (SE)"},
     "pdf_sol":              {"nl": "Slaaplatentie (SOL)", "fr": "Latence d'endormissement (SOL)", "en": "Sleep Onset Latency (SOL)"},
@@ -845,9 +726,6 @@ TRANSLATIONS = {
     "pdf_longest":          {"nl": "Langste", "fr": "La plus longue", "en": "Longest"},
 
     # ── PDF RAPPORT: respiratory events ────────────────────────────────────
-    "pdf_obstructive":      {"nl": "Obstructief apnea", "fr": "Apnée obstructive", "en": "Obstructive Apnea"},
-    "pdf_central":          {"nl": "Centraal apnea", "fr": "Apnée centrale", "en": "Central Apnea"},
-    "pdf_mixed":            {"nl": "Gemengd apnea", "fr": "Apnée mixte", "en": "Mixed Apnea"},
     "pdf_hypopnea":         {"nl": "Hypopnea", "fr": "Hypopnée", "en": "Hypopnea"},
     "pdf_total_events":     {"nl": "Totaal events (AH)", "fr": "Total événements (AH)", "en": "Total Events (AH)"},
     "pdf_avg_apnea_dur":    {"nl": "Gem. apnea-duur", "fr": "Durée moy. apnée", "en": "Mean Apnea Duration"},
@@ -866,7 +744,6 @@ TRANSLATIONS = {
 
     # ── PDF RAPPORT: SpO2 ──────────────────────────────────────────────────
     "pdf_time_below90":     {"nl": "Tijd < 90%", "fr": "Temps < 90%", "en": "Time < 90%"},
-    "pdf_time_axis":        {"nl": "Tijd (uur)", "fr": "Temps (heures)", "en": "Time (hours)"},
     "pdf_no_channel":       {"nl": "geen kanaal", "fr": "pas de canal", "en": "no channel"},
 
     # ── PDF RAPPORT: PLM ───────────────────────────────────────────────────
@@ -948,7 +825,7 @@ LANG_FLAGS = {"nl": "🇧🇪", "fr": "🇫🇷", "en": "🇬🇧", "de": "🇩�
 
 
 def get_translation(key: str, lang: str = None) -> str:
-    """Haal vertaling op. Fallback: gevraagde taal → nl → en → key."""
+    """Haal vertaling op. Terugval: gevraagde taal → Engels → de sleutelnaam."""
     lang = lang if lang in SUPPORTED_LANGS else DEFAULT_LANG
     entry = TRANSLATIONS.get(key)
     if not entry:
@@ -1050,36 +927,8 @@ _DE_PATCH = {
     "comments": "Comments",
     "comments_placeholder": "Optional comments for the Bericht...",
     "composition": "Composition",
-    "concl_conclusion": "Conclusion",
-    "concl_csr_body": "Cyclic crescendo-decrescendo breathing pattern.",
-    "concl_csr_title": "Cheyne-Stokes respiration (CSR) detected.",
-    "concl_csr_tx": "Cardiology referral recommended. Echocardiography to evaluate left ventricular function. Consider adaptive servo-ventilation (ASV).",
     "concl_diagnosis": "Diagnose",
     "concl_empty": "Conclusion to be completed by the treating physician.",
-    "concl_insomnia_quality": "Reduced Schlaf quality",
-    "concl_insomnia_se": "Schlaf efficiency {se:.1f}% (normal ≥85%)",
-    "concl_insomnia_title": "Signs of insomnia.",
-    "concl_insomnia_tst": "TST {tst:.0f} min (reduced)",
-    "concl_insomnia_tx": "Cognitive behavioral therapy for insomnia (CBT-I) is first-line. Schlaf hygiene evaluation. Pharmacotherapy only short-term.",
-    "concl_mild_body": "Leicht OSAS with limited Schlaf fragmentation.",
-    "concl_mild_title": "Conclusion: Leicht obstructive Schlaf Apnoe syndrome (mild OSAS).",
-    "concl_mild_tx": "Positional therapy (avoid supine position). Consider mandibular advancement device (MAD). Optimize Schlaf hygiene.",
-    "concl_mod_body": "Mittelgradig OSAS with Schlaf fragmentation.",
-    "concl_mod_title": "Conclusion: Mittelgradig obstructive Schlaf Apnoe syndrome (moderate OSAS).",
-    "concl_mod_tx": "CPAP therapy recommended (first-line). Alternative: mandibular advancement device (MAD) if CPAP-intolerant. Positional therapy as adjunct.",
-    "concl_normal_body": "Kein Hinweis auf ein obstruktives Schlafapnoe-Syndrom (OSAS). Normale Schlafarchitektur. Keine klinisch signifikanten periodischen Beinbewegungen.",
-    "concl_normal_title": "Schlussfolgerung: Normales Polysomnogramm.",
-    "concl_plm_body": "Clinically significant periodic limb movements.",
-    "concl_plm_title": "Periodic limb movements during Schlaf (PLMS).",
-    "concl_plm_tx": "Check iron status (ferritin). If ferritin < 75 µg/L: iron supplementation. For persistent symptoms: consider dopamine agonist.",
-    "concl_sev_body": "Schwer OSAS with significant Schlaf fragmentation.",
-    "concl_sev_desat": "Significant nocturnal desaturations.",
-    "concl_sev_title": "Conclusion: Schwer obstructive Schlaf Apnoe syndrome (severe OSAS).",
-    "concl_sev_tx": "CPAP therapy strictly recommended (first-line, urgent). For severe desaturations: consider evaluation for oxygen therapy. ENT evaluation for surgical options in anatomical obstruction.",
-    "concl_suggestion": "Suggestion",
-    "concl_treatment": "Behandlung suggestions",
-    "concl_weight": "Weight reduction strongly recommended.",
-    "concl_weight_essential": "Weight reduction essential.",
     "conclusion": "Conclusion",
     "conclusion_saved": "Conclusion saved and PDF generated.",
     "confidence": "Konfidenz",
@@ -1268,7 +1117,6 @@ _DE_PATCH = {
     "pdf_mean_flattening": "Mean Flattening Index",
     "pdf_mean_period": "Mean Period",
     "pdf_mixed": "Gemischt Apnoe",
-    "pdf_montage_warnings": "Montage warnings",
     "pdf_name": "Name",
     "pdf_no_channel": "no channel",
     "pdf_no_staging": "Kein Schlaf-Staging (Polygraphie — kein EEG)",
@@ -1280,7 +1128,6 @@ _DE_PATCH = {
     "pdf_patientcode": "Patient code",
     "pdf_plm_series": "PLM Series",
     "pdf_plms_series": "PLMs (in series)",
-    "pdf_quality": "Qualität",
     "pdf_rec_date": "Aufnahme date:",
     "pdf_recording_date": "Aufnahme date",
     "pdf_ref": "Ref",
@@ -1295,7 +1142,6 @@ _DE_PATCH = {
     "pdf_scorer": "Scorer:",
     "pdf_se": "Schlaf Efficiency (SE)",
     "pdf_sex": "Sex",
-    "pdf_signal_quality": "Signal quality",
     "pdf_snore_index": "Schnarchen Index",
     "pdf_snore_min": "Schnarchen Dauer",
     "pdf_snore_no_data": "Kein Schnarchkanal in der Aufzeichnung erkannt.",
@@ -1304,7 +1150,6 @@ _DE_PATCH = {
     "pdf_spont_arousals": "Spontaneous Arousals",
     "pdf_technician": "Technician",
     "pdf_therapy": "Therapy",
-    "pdf_time_axis": "Zeit (Stunden)",
     "pdf_time_below90": "Zeit < 90%",
     "pdf_titration_cpap": "Titration Bericht — CPAP",
     "pdf_titration_mra": "Titration Bericht — MAD",
@@ -1377,7 +1222,6 @@ _DE_PATCH = {
     "rpt_sec5": "5  REM Detection",
     "rpt_sec6": "6  Spectral Band Power",
     "rpt_sec7": "7  Artifacts",
-    "rpt_sec7b": "7b  Signal Qualität & Konfidenz Review",
     "rpt_sec8": "8  Respiratorisch Analyse  (AASM Rule 1A + 1B)",
     "rpt_sec8b": "8b  Arousals & RERA  (AASM 3.9)",
     "rpt_sec8c": "8c  Breath-by-Breath Analyse",
@@ -1519,7 +1363,7 @@ _DE_PATCH = {
     "upload_srv_error": "Server error at chunk",
     "upload_started": "Hochladen started",
     "upload_step1": "Step 1 of 3 · EDF Hochladen",
-    "upload_subtitle": "European Data Format polysomnography · max 500 MB",
+    "upload_subtitle": "European Data Format polysomnography · max {max} MB",
     "upload_title": "Hochladen your recording",
     "upload_to_start": "Hochladen an EDF file to get started.",
     "upload_uploading": "Hochladening...",
@@ -1559,12 +1403,6 @@ for _k, _v in _DE_PATCH.items():
 
 # v0.8.37: Complete PDF report multilingual keys
 _PDF_V027 = {
-    "pdf_artifact_count": {
-        "nl": "epochs als artefact",
-        "fr": "époques comme artefact",
-        "en": "epochs as artefact",
-        "de": "Epochen als Artefakt",
-    },
     "pdf_central": {
         "nl": "Centraal",
         "fr": "Central",
@@ -1667,24 +1505,6 @@ _PDF_V027 = {
         "en": "Fix 6 — Local baseline",
         "de": "Fix 6 — Lokale Basislinie",
     },
-    "pdf_grade_acceptable": {
-        "nl": "Acceptabel",
-        "fr": "Acceptable",
-        "en": "Acceptable",
-        "de": "Akzeptabel",
-    },
-    "pdf_grade_good": {
-        "nl": "Goed",
-        "fr": "Bon",
-        "en": "Good",
-        "de": "Gut",
-    },
-    "pdf_grade_poor": {
-        "nl": "Slecht",
-        "fr": "Mauvais",
-        "en": "Poor",
-        "de": "Schlecht",
-    },
     "pdf_mixed": {
         "nl": "Gemengd",
         "fr": "Mixte",
@@ -1708,30 +1528,6 @@ _PDF_V027 = {
         "fr": "Phase",
         "en": "Phase",
         "de": "Phase",
-    },
-    "pdf_prof_header": {
-        "nl": "Profiel",
-        "fr": "Profil",
-        "en": "Profile",
-        "de": "Profil",
-    },
-    "pdf_prof_hypopnea": {
-        "nl": "Hypopnea",
-        "fr": "Hypopnée",
-        "en": "Hypopnea",
-        "de": "Hypopnoe",
-    },
-    "pdf_prof_nadir": {
-        "nl": "Nadir venster",
-        "fr": "Fenêtre nadir",
-        "en": "Nadir window",
-        "de": "Nadir-Fenster",
-    },
-    "pdf_prof_peak": {
-        "nl": "Piek detectie",
-        "fr": "Détection pic",
-        "en": "Peak detection",
-        "de": "Peak-Erkennung",
     },
     "pdf_rejected": {
         "nl": "afgewezen",
@@ -1933,12 +1729,9 @@ _PDF_V036 = {
         "de": "Symptomanalyse und Schweregradprofil",
     },
     "Symptom assessment (ESS)": {"nl": "Symptoombeoordeling (ESS)", "fr": "Évaluation des symptômes (ESS)", "en": "Symptom assessment (ESS)", "de": "Symptombewertung (ESS)"},
-    "OSAS severity profile": {"nl": "OSAS-ernstprofiel", "fr": "Profil de sévérité SAOS", "en": "OSAS severity profile", "de": "OSAS-Schweregradprofil"},
-    "OSAS code":        {"nl": "OSAS-code",        "fr": "Code SAOS",        "en": "OSAS code",        "de": "OSAS-Code"},
     "Dimension":        {"nl": "Dimensie",          "fr": "Dimension",        "en": "Dimension",        "de": "Dimension"},
     "Metric":           {"nl": "Maat",              "fr": "Métrique",         "en": "Metric",           "de": "Metrik"},
     "Value":            {"nl": "Waarde",            "fr": "Valeur",           "en": "Value",            "de": "Wert"},
-    "Grade (0-3)":      {"nl": "Graad (0-3)",       "fr": "Grade (0-3)",      "en": "Grade (0-3)",      "de": "Grad (0-3)"},
     "Oxygen deficit":   {"nl": "Zuurstoftekort",    "fr": "Déficit en oxygène", "en": "Oxygen deficit",  "de": "Sauerstoffdefizit"},
     "Sleep disruption": {"nl": "Slaapfragmentatie", "fr": "Fragmentation du sommeil", "en": "Sleep disruption", "de": "Schlaffragmentierung"},
     "Apnea frequency":  {"nl": "Apneufrequentie",  "fr": "Fréquence des apnées", "en": "Apnea frequency", "de": "Apnoe-Frequenz"},
@@ -1965,7 +1758,6 @@ _PDF_V036 = {
     "Overall assessment": {"nl": "Globale beoordeling", "fr": "Évaluation globale", "en": "Overall assessment", "de": "Gesamtbeurteilung"},
     "Conclusion":       {"nl": "Besluit",           "fr": "Conclusion",       "en": "Conclusion",       "de": "Schlussfolgerung"},
     "Recommendations":  {"nl": "Advies",            "fr": "Recommandations",  "en": "Recommendations",  "de": "Empfehlungen"},
-    "Physician signature": {"nl": "Handtekening arts", "fr": "Signature du médecin", "en": "Physician signature", "de": "Unterschrift Arzt"},
     "Date":             {"nl": "Datum",             "fr": "Date",             "en": "Date",             "de": "Datum"},
     # Clinical input fields (v0.8.37)
     "indication":       {"nl": "Indicatie",          "fr": "Indication",       "en": "Indication",       "de": "Indikation"},
@@ -2454,18 +2246,6 @@ def t(key: str, lang: str = None) -> str:
 _DASHBOARD_V0839 = {
     # "grade" / "grade_tooltip" stonden hier. Verwijderd 2026-08-06 samen met
     # de A/B/C-kolom zelf; zie de toelichting in app.py.
-    "odi_tooltip": {
-        "nl": "Oxygen Desaturation Index (3%) \u2014 events/uur slaap",
-        "fr": "Index de d\u00e9saturation en oxyg\u00e8ne (3%) \u2014 \u00e9v\u00e9nements/h sommeil",
-        "en": "Oxygen Desaturation Index (3%) \u2014 events/hour sleep",
-        "de": "Oxygen Desaturation Index (3%) \u2014 Ereignisse/Stunde Schlaf",
-    },
-    "plmi_tooltip": {
-        "nl": "Periodic Limb Movement Index \u2014 beenbewegingen/uur slaap",
-        "fr": "Index des mouvements p\u00e9riodiques des membres \u2014 MPM/h sommeil",
-        "en": "Periodic Limb Movement Index \u2014 PLMs/hour sleep",
-        "de": "Periodischer Bein-Bewegungs-Index \u2014 PLM/Stunde Schlaf",
-    },
 }
 TRANSLATIONS.update(_DASHBOARD_V0839)
 
@@ -2914,42 +2694,12 @@ _V0102_PDF = {
         "de": "{n_art} von {n_tot} Epochen ({pct} %) als Artefakt klassifiziert.",
     },
     # Sec 7b staging confidence
-    "pdf_staging_conf_line": {
-        "nl": "<b>Staging confidence:</b> {n_low}/{n_tot} epochs ({pct}%) AI confidence &lt;70%.",
-        "fr": "<b>Confiance du staging :</b> {n_low}/{n_tot} époques ({pct} %) avec confiance IA &lt;70 %.",
-        "en": "<b>Staging confidence:</b> {n_low}/{n_tot} epochs ({pct}%) below 70%.",
-        "de": "<b>Staging-Konfidenz:</b> {n_low}/{n_tot} Epochen ({pct} %) mit KI-Konfidenz &lt;70 %.",
-    },
-    "pdf_low_conf_per_stage": {
-        "nl": "<i>Low-confidence per stadium: {parts}</i>",
-        "fr": "<i>Faible confiance par stade : {parts}</i>",
-        "en": "<i>Low-confidence per stage: {parts}</i>",
-        "de": "<i>Niedrige Konfidenz pro Stadium: {parts}</i>",
-    },
     # OAHI uncertainty section
     "pdf_oahi_uncertainty_hdr": {
         "nl": "OAHI — Klinische onzekerheidsmarge",
         "fr": "OAHI — Marge d'incertitude clinique",
         "en": "OAHI — Clinical uncertainty range",
         "de": "OAHI — Klinische Unsicherheitsspanne",
-    },
-    "pdf_grade_a_robust": {
-        "nl": "Robuust — diagnose stabiel ongeacht scoringsstrengheid",
-        "fr": "Robuste — diagnostic stable indépendamment de la sévérité du scoring",
-        "en": "Robust — diagnosis stable regardless of scoring strictness",
-        "de": "Robust — Diagnose stabil unabhängig von der Scoring-Strenge",
-    },
-    "pdf_grade_b_likely": {
-        "nl": "Waarschijnlijk — klinische correlatie aanbevolen",
-        "fr": "Probable — corrélation clinique recommandée",
-        "en": "Likely — clinical correlation recommended",
-        "de": "Wahrscheinlich — klinische Korrelation empfohlen",
-    },
-    "pdf_grade_c_uncertain": {
-        "nl": "Onzeker — manuele review aanbevolen",
-        "fr": "Incertain — revue manuelle recommandée",
-        "en": "Uncertain — manual review recommended",
-        "de": "Unsicher — manuelle Überprüfung empfohlen",
     },
     "pdf_robust_line": {
         "nl": "Gem. confidence apneas: <b>{avg}</b>  |  Alle events (officieel): OAHI = {oahi:.1f}/u  |  <b>Robustness: {grade}</b> ({desc})",
@@ -3410,10 +3160,10 @@ _V0103_ANALYSIS = {
 
     # index.html upload card
     "upload_card_title": {"nl": "📂 EDF-bestand uploaden", "fr": "📂 Téléverser un fichier EDF", "en": "📂 Upload an EDF file", "de": "📂 EDF-Datei hochladen"},
-    "upload_card_sub":   {"nl": "Polysomnografie-opname in European Data Format (.edf) — max 500 MB",
-                          "fr": "Enregistrement de polysomnographie au format European Data Format (.edf) — 500 Mo max",
-                          "en": "Polysomnography recording in European Data Format (.edf) — max 500 MB",
-                          "de": "Polysomnographie-Aufnahme im European Data Format (.edf) — max. 500 MB"},
+    "upload_card_sub":   {"nl": "Polysomnografie-opname in European Data Format (.edf) — max {max} MB",
+                          "fr": "Enregistrement de polysomnographie au format European Data Format (.edf) — {max} Mo max",
+                          "en": "Polysomnography recording in European Data Format (.edf) — max {max} MB",
+                          "de": "Polysomnographie-Aufnahme im European Data Format (.edf) — max. {max} MB"},
     "upload_drop_browse": {"nl": "Klik om te bladeren", "fr": "Cliquez pour parcourir", "en": "Click to browse", "de": "Zum Durchsuchen klicken"},
     "upload_drop_or_drag":{"nl": "of sleep een .edf- of .bdf-bestand hiernaartoe", "fr": "ou faites glisser un fichier .edf ou .bdf ici", "en": "or drag an .edf or .bdf file here", "de": "oder ziehen Sie eine .edf- oder .bdf-Datei hierher"},
     "invalid_edf_file":   {"nl": "Selecteer een geldig .edf- of .bdf-bestand.", "fr": "Veuillez sélectionner un fichier .edf ou .bdf valide.", "en": "Please select a valid .edf or .bdf file.", "de": "Bitte wählen Sie eine gültige .edf- oder .bdf-Datei aus."},
@@ -3676,66 +3426,12 @@ _V0112_FRONT_FRESH = {
     # "What's new" section
     "fp_new_tag":   {"nl": "// Recent toegevoegd",  "fr": "// Récemment ajouté",
                      "en": "// Recently added",     "de": "// Kürzlich hinzugefügt"},
-    "fp_new_title": {"nl": "Wat is nieuw in v0.11", "fr": "Nouveautés de la v0.11",
-                     "en": "What's new in v0.11",   "de": "Was ist neu in v0.11"},
-    "fp_new_lead":  {"nl": "De recentste klinische uitbreidingen van YASAFlaskified:",
-                     "fr": "Les ajouts cliniques les plus récents de YASAFlaskified :",
-                     "en": "The most recent clinical additions to YASAFlaskified:",
-                     "de": "Die neuesten klinischen Erweiterungen von YASAFlaskified:"},
 
-    "fp_new_1_t":   {"nl": "AASM v3-conforme scoring",
-                     "fr": "Scoring conforme à l'AASM v3",
-                     "en": "AASM v3-compliant scoring",
-                     "de": "AASM-v3-konformes Scoring"},
-    "fp_new_1_b":   {"nl": "Standaardprofiel volgt AASM-handboek v3 (2023): hypopneu-regel 1A (≥30 % flow + ≥3 % desaturatie óf arousal) en arousals over frontaal, centraal én occipitaal.",
-                     "fr": "Le profil par défaut suit le manuel AASM v3 (2023) : règle d'hypopnée 1A (≥30 % débit + ≥3 % désaturation ou micro-éveil) et micro-éveils sur les dérivations frontale, centrale et occipitale.",
-                     "en": "The default profile follows the AASM Manual v3 (2023): hypopnea Rule 1A (≥30 % flow + ≥3 % desaturation or arousal) and arousals scored across the frontal, central, and occipital derivations.",
-                     "de": "Das Standardprofil folgt dem AASM-Handbuch v3 (2023): Hypopnoe-Regel 1A (≥30 % Fluss + ≥3 % Entsättigung oder Arousal) und Arousals über frontale, zentrale und okzipitale Ableitungen."},
 
-    "fp_new_2_t":   {"nl": "Dubbele AHI (Regel 1A vs 4 %/CMS)",
-                     "fr": "Double IAH (règle 1A vs 4 %/CMS)",
-                     "en": "Dual AHI (Rule 1A vs 4 %/CMS)",
-                     "de": "Doppelter AHI (Regel 1A vs. 4 %/CMS)"},
-    "fp_new_2_b":   {"nl": "Het rapport toont beide hypopneu-criteria naast elkaar: 3 %/arousal (klinische standaard) én 4 % desaturatie (CMS/verzekering) — die kunnen een volledige ernstgraad verschillen.",
-                     "fr": "Le rapport affiche les deux critères d'hypopnée côte à côte : 3 %/micro-éveil (standard clinique) et 4 % désaturation (CMS/assurance) — pouvant différer d'un grade de sévérité complet.",
-                     "en": "The report shows both hypopnea criteria side by side: 3 %/arousal (clinical standard) and 4 % desaturation (CMS/insurance) — which can differ by a full severity grade.",
-                     "de": "Der Bericht zeigt beide Hypopnoe-Kriterien nebeneinander: 3 %/Arousal (klinischer Standard) und 4 % Entsättigung (CMS/Versicherung) — die sich um einen ganzen Schweregrad unterscheiden können."},
 
-    "fp_new_3_t":   {"nl": "Ventilatory & hypoxic burden",
-                     "fr": "Charge ventilatoire & hypoxique",
-                     "en": "Ventilatory & hypoxic burden",
-                     "de": "Ventilatorische & hypoxische Last"},
-    "fp_new_3_b":   {"nl": "Fysiologische ernstmaten bovenop de AHI: hypoxic burden (SpO₂-tekort) en ventilatory burden (% ademhalingen < 50 % van de baseline, AJRCCM 2023) — geassocieerd met cardiovasculair risico.",
-                     "fr": "Mesures de sévérité physiologiques au-delà de l'IAH : charge hypoxique (déficit SpO₂) et charge ventilatoire (% de respirations < 50 % de la ligne de base, AJRCCM 2023) — associées au risque cardiovasculaire.",
-                     "en": "Physiology-based severity beyond the AHI: hypoxic burden (SpO₂ deficit) and ventilatory burden (% of breaths < 50 % of baseline, AJRCCM 2023) — associated with cardiovascular risk.",
-                     "de": "Physiologische Schweremaße über den AHI hinaus: hypoxische Last (SpO₂-Defizit) und ventilatorische Last (% Atemzüge < 50 % der Basislinie, AJRCCM 2023) — mit kardiovaskulärem Risiko assoziiert."},
 
-    "fp_new_4_t":   {"nl": "Klinische fenotypes",
-                     "fr": "Phénotypes cliniques",
-                     "en": "Clinical phenotypes",
-                     "de": "Klinische Phänotypen"},
-    "fp_new_4_b":   {"nl": "Automatische detectie van positioneel OSAS (POSA, Cartwright) en REM-predominant OSAS — met aanwijzing voor positietherapie waar van toepassing.",
-                     "fr": "Détection automatique du SAOS positionnel (POSA, Cartwright) et du SAOS à prédominance REM — avec indication de thérapie positionnelle le cas échéant.",
-                     "en": "Automatic detection of positional OSA (POSA, Cartwright) and REM-predominant OSA — flagging positional-therapy candidacy where applicable.",
-                     "de": "Automatische Erkennung von lageabhängiger OSA (POSA, Cartwright) und REM-prädominanter OSA — mit Hinweis auf Lagetherapie, wo zutreffend."},
 
-    "fp_new_5_t":   {"nl": "Rapport op maat van de clinicus",
-                     "fr": "Rapport pensé pour le clinicien",
-                     "en": "Clinician-focused report",
-                     "de": "Auf den Kliniker zugeschnittener Bericht"},
-    "fp_new_5_b":   {"nl": "Geautomatiseerde samenvatting, AASM-referentiewaarden bij elke index en een beschrijvend 'aandachtspunten'-kader — in een viertalig PDF-rapport.",
-                     "fr": "Résumé automatisé, valeurs de référence AASM pour chaque index et un encadré descriptif « points d'attention » — dans un rapport PDF quadrilingue.",
-                     "en": "An automated summary, AASM reference ranges next to each index, and a descriptive 'points of attention' box — in a four-language PDF report.",
-                     "de": "Automatische Zusammenfassung, AASM-Referenzwerte neben jedem Index und ein beschreibendes „Aufmerksamkeitspunkte“-Feld — in einem viersprachigen PDF-Bericht."},
 
-    "fp_new_6_t":   {"nl": "Arousal-etiologie & OSAS/CSAS-typering",
-                     "fr": "Étiologie des micro-éveils & typage SAOS/SACS",
-                     "en": "Arousal aetiology & OSAS/CSAS typing",
-                     "de": "Arousal-Ätiologie & OSAS/ZSAS-Typisierung"},
-    "fp_new_6_b":   {"nl": "Respiratoire, spontane en PLM-arousal-index apart; centrale AHI + Cheyne-Stokes-detectie onderscheiden obstructief (OSAS) van centraal (CSAS) slaapapneu.",
-                     "fr": "Index de micro-éveils respiratoires, spontanés et PLM séparés ; l'IAH central + la détection de Cheyne-Stokes distinguent l'apnée obstructive (SAOS) de la centrale (SACS).",
-                     "en": "Separate respiratory, spontaneous, and PLM arousal indices; central AHI + Cheyne-Stokes detection distinguish obstructive (OSAS) from central (CSAS) sleep apnea.",
-                     "de": "Getrennte respiratorische, spontane und PLM-Arousal-Indizes; zentraler AHI + Cheyne-Stokes-Erkennung unterscheiden obstruktive (OSAS) von zentraler (ZSAS) Schlafapnoe."},
 
     # Scoring profile note
     "fp_scoring_profiles_t": {"nl": "Meerdere scoringsprofielen",
@@ -4345,107 +4041,7 @@ TRANSLATIONS.update(_PROFILE_HELP_V0220)
 # ─────────────────────────────────────────────────────────────────────────
 
 _PROFILE_MATRIX_V0230 = {
-    "pdf_prof_matrix_title": {
-        "nl": "Profielmatrix (studie)", "fr": "Matrice de profils (étude)",
-        "en": "Profile matrix (study)", "de": "Profilmatrix (Studie)"},
-    "pdf_prof_matrix_profile": {
-        "nl": "Profiel", "fr": "Profil", "en": "Profile", "de": "Profil"},
-    "pdf_prof_matrix_ruleset": {
-        "nl": "Regelset", "fr": "Jeu de règles", "en": "Rule set",
-        "de": "Regelwerk"},
-    "pdf_prof_matrix_events": {
-        "nl": "Events", "fr": "Évén.", "en": "Events", "de": "Ereign."},
-    "pdf_prof_matrix_severity": {
-        "nl": "Ernst", "fr": "Sévérité", "en": "Severity", "de": "Schwere"},
-    "pdf_prof_matrix_delta": {
-        "nl": "Δ AHI", "fr": "Δ IAH", "en": "Δ AHI", "de": "Δ AHI"},
 
-    "pdf_prof_matrix_fn_primary": {
-        "nl": "Hoofdresultaat en besluit volgen ▶ {profile}; de overige rijen "
-              "zijn dezelfde opname onder een andere regelset of methode.",
-        "fr": "Le résultat principal et la conclusion suivent ▶ {profile} ; les "
-              "autres lignes sont le même enregistrement sous un autre jeu de "
-              "règles ou une autre méthode.",
-        "en": "The main result and the conclusion follow ▶ {profile}; the other "
-              "rows are the same recording under a different rule set or method.",
-        "de": "Hauptergebnis und Beurteilung folgen ▶ {profile}; die übrigen "
-              "Zeilen sind dieselbe Aufzeichnung unter einem anderen Regelwerk "
-              "oder Verfahren."},
-    "pdf_prof_matrix_fn_channels": {
-        "nl": "Alle rijen gebruiken dezelfde kanalen en hetzelfde hypnogram — "
-              "dat is wat de vergelijking betekenisvol maakt. De "
-              "kanaalherkomst-disclaimer elders in dit rapport geldt voor elke rij.",
-        "fr": "Toutes les lignes utilisent les mêmes voies et le même "
-              "hypnogramme — c'est ce qui rend la comparaison significative. "
-              "L'avertissement sur l'origine des voies vaut pour chaque ligne.",
-        "en": "Every row uses the same channels and the same hypnogram — that is "
-              "what makes the comparison meaningful. The channel-provenance "
-              "disclaimer elsewhere in this report applies to every row.",
-        "de": "Alle Zeilen verwenden dieselben Kanäle und dasselbe Hypnogramm — "
-              "das macht den Vergleich aussagekräftig. Der Hinweis zur "
-              "Kanalherkunft gilt für jede Zeile."},
-    "pdf_prof_matrix_fn_rdi": {
-        "nl": "„—\" bij RDI: de RERA-detectie levert onder dit profiel geen "
-              "waarde. Dat is een ontbrekende meting, niet 0,0.",
-        "fr": "« — » pour le RDI : la détection des RERA ne fournit pas de valeur "
-              "sous ce profil. C'est une mesure absente, pas 0,0.",
-        "en": "“—” in the RDI column: RERA detection yields no value under this "
-              "profile. That is a missing measurement, not 0.0.",
-        "de": "„—\" beim RDI: Die RERA-Erkennung liefert unter diesem Profil "
-              "keinen Wert. Das ist eine fehlende Messung, nicht 0,0."},
-    "pdf_prof_matrix_fn_frozen": {
-        "nl": "🔒 markeert een bevroren reproductieprofiel. Die bestaan om "
-              "gepubliceerde cijfers na te rekenen en zijn afgeschermd tegen "
-              "reparaties die elk ander profiel wél krijgt; ze dragen nooit het "
-              "hoofdresultaat.",
-        "fr": "🔒 signale un profil de reproduction figé. Ils servent à recalculer "
-              "des chiffres publiés et sont protégés des corrections que "
-              "reçoivent les autres profils ; ils ne portent jamais le résultat "
-              "principal.",
-        "en": "🔒 marks a frozen reproduction profile. These exist to recompute "
-              "published figures and are shielded from repairs every other "
-              "profile receives; they never carry the main result.",
-        "de": "🔒 kennzeichnet ein eingefrorenes Reproduktionsprofil. Sie dienen "
-              "der Nachrechnung veröffentlichter Zahlen und sind gegen "
-              "Reparaturen abgeschirmt, die alle anderen Profile erhalten; sie "
-              "tragen nie das Hauptergebnis."},
-    "pdf_prof_matrix_fn_experimental": {
-        "nl": "Deze matrix bevat experimentele profielen. Die zijn niet tegen "
-              "menselijke scoring gevalideerd, of gemeten en afgewezen; ze horen "
-              "in de methodesectie van een studie, niet in een klinisch besluit.",
-        "fr": "Cette matrice contient des profils expérimentaux. Ils ne sont pas "
-              "validés contre la lecture humaine, ou ont été mesurés et rejetés ; "
-              "ils relèvent de la section méthodes d'une étude, pas d'une "
-              "décision clinique.",
-        "en": "This matrix contains experimental profiles. They are not validated "
-              "against human scoring, or were measured and rejected; they belong "
-              "in the methods section of a study, not in a clinical decision.",
-        "de": "Diese Matrix enthält experimentelle Profile. Sie sind nicht gegen "
-              "menschliche Auswertung validiert oder wurden gemessen und "
-              "verworfen; sie gehören in den Methodenteil einer Studie, nicht in "
-              "eine klinische Entscheidung."},
-    "pdf_prof_matrix_fn_preconfig": {
-        "nl": "Deze vergelijking is gegenereerd vóór studieconfiguratie bestond; "
-              "welk profiel primair was, is niet vastgelegd.",
-        "fr": "Cette comparaison a été générée avant l'existence de la "
-              "configuration d'étude ; le profil principal n'est pas enregistré.",
-        "en": "This comparison was generated before study configuration existed; "
-              "which profile was primary is not recorded.",
-        "de": "Dieser Vergleich entstand, bevor es eine Studienkonfiguration gab; "
-              "welches Profil primär war, ist nicht festgehalten."},
-    "pdf_prof_matrix_fn_mismatch": {
-        "nl": "⚠ De primaire rij geeft AHI {matrix}/u terwijl het hoofdresultaat "
-              "{head}/u geeft. Twee codepaden zijn uit de pas; behandel dit "
-              "rapport als onbetrouwbaar tot het verschil verklaard is.",
-        "fr": "⚠ La ligne principale donne un IAH de {matrix}/h alors que le "
-              "résultat principal donne {head}/h. Deux chemins de code divergent ; "
-              "considérez ce rapport comme non fiable jusqu'à explication.",
-        "en": "⚠ The primary row gives AHI {matrix}/h while the main result gives "
-              "{head}/h. Two code paths disagree; treat this report as unreliable "
-              "until the difference is explained.",
-        "de": "⚠ Die primäre Zeile ergibt AHI {matrix}/h, das Hauptergebnis "
-              "{head}/h. Zwei Codepfade weichen ab; behandeln Sie diesen Bericht "
-              "als unzuverlässig, bis die Abweichung erklärt ist."},
 }
 TRANSLATIONS.update(_PROFILE_MATRIX_V0230)
 
@@ -5194,3 +4790,389 @@ TRANSLATIONS["pdf_flag_split_short"] = {
     "en": "Split-night detected (CPAP from {tijd}). The diagnostic part contains too little sleep for a reliable index; the AHI at the top is the whole-night value, includes the hours on CPAP and carries no severity class — see the split-night section.",
     "de": "Split-Night erkannt (CPAP ab {tijd}). Der diagnostische Teil enthält zu wenig Schlaf für einen verlässlichen Index; der AHI im Kopf ist der Gesamtwert, schließt die Stunden unter CPAP ein und trägt keine Schweregradklasse — siehe Split-Night-Abschnitt.",
 }
+
+
+# ══════════════════════════════════════════════════════════════
+# Codelezing 11-12-2026, blok 5 — Duits dat Engels was
+#
+# `_DE_PATCH` hierboven is woord voor woord uit het Engels gemaakt ("Schlaf Onset Latency",
+# "Schnarchen % of TST") en liet honderden sleutels letterlijk Engels. Deze tabel vervangt de
+# Duitse tekst van elke sleutel die een lezer heeft. Niet door een moedertaalspreker nagelezen.
+# ══════════════════════════════════════════════════════════════
+_DE_BLOK5 = {
+    "history": "Verlauf",
+    "login": "Anmelden",
+    "logout": "Abmelden",
+    "sign_in": "Anmelden",
+    "change_password": "Passwort ändern",
+    "only_authorized": "Nur für autorisierte medizinische Fachkräfte",
+    "user_management": "Benutzerverwaltung",
+    "site_management": "Standortverwaltung",
+    "username": "Benutzername",
+    "password": "Passwort",
+    "current_password": "Aktuelles Passwort",
+    "new_password": "Neues Passwort",
+    "confirm_password": "Passwort bestätigen",
+    "login_success": "Anmeldung erfolgreich!",
+    "login_failed": "Benutzername oder Passwort ungültig.",
+    "logged_out": "Sie wurden abgemeldet.",
+    "password_changed": "Passwort erfolgreich geändert.",
+    "role": "Rolle",
+    "role_site": "Standortverwalter",
+    "role_user": "Benutzer",
+    "insufficient_rights": "Unzureichende Rechte für diese Seite.",
+    "site": "Standort / Krankenhaus",
+    "all_sites": "alle Standorte",
+    "reset_password": "Passwort zurücksetzen",
+    "user_created": "Benutzer angelegt.",
+    "user_deleted": "Benutzer gelöscht.",
+    "user_exists": "Benutzername existiert bereits.",
+    "all_fields_required": "Alle Felder sind erforderlich.",
+    "admin_only": "Nur für Administratoren.",
+    "site_name": "Name des Standorts",
+    "site_email": "E-Mail",
+    "site_updated": "Standort aktualisiert.",
+    "site_deleted": "Standort gelöscht.",
+    "eeg_channel": "EEG-Kanal (primär)",
+    "eog_channel": "EOG-Kanal",
+    "emg_channel": "EMG-Kanal",
+    "extra_eeg_channels": "Zusätzliche EEG-Kanäle",
+    "file": "Datei",
+    "channels_found": "Kanäle gefunden",
+    "patient_data": "Patientendaten",
+    "patient_name": "Nachname",
+    "patient_firstname": "Vorname",
+    "patient_id": "Patienten-ID",
+    "sex": "Geschlecht",
+    "weight": "Gewicht",
+    "height": "Größe",
+    "comments": "Bemerkungen",
+    "scorer": "Auswerter",
+    "institution": "Einrichtung",
+    "dob_label": "Geb.",
+    "sex_label": "Geschlecht",
+    "inst_label": "Einr.",
+    "scorer_label": "Auswerter",
+    "waiting_for_worker": "Warten auf Worker…",
+    "all_results_available": "Alle Ergebnisse sind verfügbar.",
+    "clinical_usability": "Screening-Werkzeug und Zweitmeinung (~85 % Epochen-Übereinstimmung). Ersetzt weder die manuelle Auswertung noch die ärztliche Diagnose.",
+    "generate_edfplus": "EDF+ erzeugen",
+    "tab_statistics": "Statistik",
+    "tab_hypnogram": "Hypnogramm",
+    "tab_slow_waves": "Langsame Wellen",
+    "tab_bandpower": "Bandleistung",
+    "tab_artifacts": "Artefakte",
+    "severity": "Schweregrad",
+    "patient_overview": "Patientenübersicht",
+    "search_placeholder": "Suche nach Name, ID, Datum…",
+    "all_statuses": "Alle Status",
+    "status_failed": "Fehlgeschlagen",
+    "session_expired": "Sitzung abgelaufen. Bitte erneut versuchen.",
+    "username_exists": "Benutzername existiert bereits.",
+    "wrong_password": "Das aktuelle Passwort ist falsch.",
+    "password_mismatch": "Neues Passwort und Bestätigung stimmen nicht überein.",
+    "list_view": "Listenansicht",
+    "all_severity": "Alle Schweregrade",
+    "status_done": "Fertig",
+    "status_busy": "In Bearbeitung",
+    "study_not_found": "Untersuchung nicht gefunden.",
+    "study_deleted": "Untersuchung und alle zugehörigen Dateien gelöscht.",
+    "confirm_delete_study": "Untersuchung endgültig löschen? Alle Dateien werden entfernt.",
+    "conclusion": "Beurteilung",
+    "auto_conclusion": "Automatische Beurteilung",
+    "conclusion_saved": "Beurteilung gespeichert und PDF erzeugt.",
+    "standard_conclusions": "Standardbeurteilungen",
+    "actions": "Aktionen",
+    "address": "Adresse",
+    "all_statistics": "Alle Statistiken",
+    "arousal_index": "Arousal-Index",
+    "arousal_rera": "Arousal und RERA",
+    "artifacts_found": "Epochen enthalten Artefakte",
+    "auto_select_eeg": "Automatische Auswahl (EEG)",
+    "avg_desaturation": "Mittl. Entsättigung",
+    "avg_duration": "Mittl. Dauer",
+    "avg_rem_period": "Mittl. REM-Periode",
+    "avg_spo2": "Mittl. SpO2",
+    "band_ratios": "Bandverhältnisse",
+    "clear_selection": "Auswahl aufheben",
+    "clinical_usability_title": "Klinische Verwendbarkeit",
+    "default_time_note": "Wenn leer, wird eine Standardzeit (22:00) verwendet.",
+    "desat_index": "Entsättigungsindex",
+    "desat_pct": "Entsätt. %",
+    "detection_failed": "Erkennung fehlgeschlagen",
+    "eeg_primary_desc": "Haupt-EEG für das Staging (z. B. C4-M1, C3-M2)",
+    "emg_desc": "Muskelaktivität für das Staging",
+    "eog_desc": "Augenbewegungen für die REM-Erkennung",
+    "events_first_50": "Ereignisse (erste 50 von",
+    "female": "Weiblich",
+    "fields_prefilled": "Felder werden, soweit vorhanden, aus dem EDF-Kopf vorbelegt.",
+    "first_n": "erste",
+    "firstname": "Vorname",
+    "from_edf": "aus EDF",
+    "from_stage": "Aus Stadium",
+    "height_cm": "Größe (cm)",
+    "hypnogram_timeline": "Hypnogramm-Zeitachse",
+    "lms_wake": "LM im Wachzustand",
+    "longest_rem_period": "Längste REM-Periode",
+    "male": "Männlich",
+    "min_spo2": "Min. SpO2",
+    "nrem_rem_transitions": "Übergänge NREM → REM",
+    "study_type_title": "Art der Untersuchung",
+    "study_diagnostic_psg": "Diagnostische PSG",
+    "study_titration_psg_cpap": "Titrations-PSG — CPAP",
+    "study_titration_pg_cpap": "Titrations-Polygraphie — CPAP",
+    "study_titration_pg_mra": "Titrations-Polygraphie — UPS",
+    "pdf_residual": "Residualer",
+    "pdf_therapy": "Therapie",
+    "profile_standard": "Standard (AASM) — empfohlen",
+    "channel_abdominal": "RIP Abdomen",
+    "password_requirements": "Mind. 8 Zeichen, 1 Großbuchstabe, 1 Kleinbuchstabe, 1 Ziffer.",
+    "patient_number": "Patientennummer",
+    "per_channel_summary": "Zusammenfassung pro Kanal",
+    "per_event_table": "Tabelle pro Ereignis",
+    "plm_details": "PLM-Details (AASM)",
+    "plm_in_series": "PLM (in Serie)",
+    "rem_periods": "REM-Perioden",
+    "resp_associated": "Respiratorisch assoziiert (ausgeschlossen)",
+    "rule1b_reinstated": "Wiederaufnahmen nach Regel 1B (Arousal)",
+    "slow_waves_detected": "langsame Wellen erkannt",
+    "spindles_detected": "Spindeln erkannt",
+    "spo2_details": "SpO2-Details",
+    "spontaneous_arousals": "Spontane Arousals",
+    "studies_found": "Untersuchungen gefunden",
+    "weight_kg": "Gewicht (kg)",
+    "admin_cannot_delete": "Der Admin-Benutzer kann nicht gelöscht werden.",
+    "admin_role_fixed": "Die Admin-Rolle kann nicht geändert werden.",
+    "invalid_role": "Ungültige Rolle.",
+    "user_updated": "Benutzer aktualisiert.",
+    "site_name_required": "Der Name des Standorts ist erforderlich.",
+    "site_created": "Standort angelegt.",
+    "site_has_users": "Der Standort hat noch Benutzer.",
+    "file_not_available": "Datei auf dem Server nicht mehr verfügbar.",
+    "job_eeg_required": "Job-ID und EEG-Kanal sind erforderlich.",
+    "internal_error": "Ein interner Fehler ist aufgetreten.",
+    "delete_not_allowed": "Sie sind nicht berechtigt, diese Untersuchung zu löschen.",
+    "edfplus_failed": "EDF+-Erzeugung fehlgeschlagen",
+    "rate_limited": "Zu viele Anfragen. Bitte warten und erneut versuchen.",
+    "reanalyze": "Neu analysieren",
+    "back_to_results": "Zurück zu den Ergebnissen",
+    "patient_info": "Patienteninformationen",
+    "standard_diagnosis": "Standarddiagnose",
+    "select_diagnosis": "Diagnose zum Hinzufügen auswählen",
+    "diagnosis_placeholder": "Diagnose eingeben oder auswählen...",
+    "diagnosis_help": "Standarddiagnosen aus der Liste wählen oder Freitext eingeben. Mehrere Diagnosen können kombiniert werden.",
+    "reset_to_auto": "Auf automatisch zurücksetzen",
+    "view_pdf": "PDF anzeigen",
+    "pneumo_channels_desc": "Automatisch erkannt (★). Bei Bedarf korrigieren.",
+    "auto_detect": "Automatisch erkennen",
+    "users": "Benutzer",
+    "sites": "Standorte",
+    "edit": "Bearbeiten",
+    "reset": "Zurücksetzen",
+    "you": "Sie",
+    "no_site": "kein Standort",
+    "no_site_option": "— kein Standort —",
+    "new_user": "Neuen Benutzer anlegen",
+    "confirm_delete_user": "Benutzer {name} endgültig löschen?",
+    "pw_placeholder": "Mind. 8 Zeichen, A-Z, 0-9",
+    "user_placeholder": "z. B. j.schmidt",
+    "role_desc_full": "Benutzer — hochladen und analysieren (eigener Standort) | Standortverwalter — alle Untersuchungen des eigenen Standorts, Benutzer anlegen | Admin — alles: alle Standorte, Benutzer- und Standortverwaltung",
+    "site_only_users": "Als Standortverwalter können Sie nur Benutzer für Ihren eigenen Standort anlegen.",
+    "phone": "Telefon",
+    "email": "E-Mail",
+    "url": "Webseite",
+    "new_site": "Neuen Standort anlegen",
+    "header_name": "Name der Einrichtung",
+    "header_address": "Adresse der Einrichtung",
+    "verified_by": "Geprüft von",
+    "search": "Suchen...",
+    "rpt_sec0b": "Visuelle Übersicht",
+    "pdf_ch_total": "Kanäle in der EDF-Datei",
+    "rpt_sec4": "4  Langsame Wellen",
+    "rpt_sec5": "5  REM-Erkennung",
+    "rpt_sec6": "6  Spektrale Bandleistung",
+    "rpt_sec7": "7  Artefakte",
+    "rpt_sec8b": "8b  Arousals und RERA  (AASM 3.9)",
+    "rpt_sec10": "10  Periodische Beinbewegungen (PLM)",
+    "rpt_sec8d": "8d  Flussreduktion ohne Kriterien (FRI)",
+    "rpt_sec11": "11  Beurteilung",
+    "type": "Typ",
+    "success": "Erfolg",
+    "next": "Weiter",
+    "upload_subtitle": "Polysomnographie im European Data Format · max. {max} MB",
+    "upload_btn_analyzing": "EDF wird analysiert...",
+    "upload_ready": "MB — bereit zum Hochladen",
+    "upload_net_error": "Netzwerkfehler bei Block",
+    "upload_srv_error": "Serverfehler bei Block",
+    "upload_parse": "EDF-Kanäle werden analysiert...",
+    "upload_parse_error": "Lesefehler",
+    "upload_parse_fail": "Lesen fehlgeschlagen",
+    "upload_channels_found": "Kanäle gefunden",
+    "eeg_primary": "Primärer EEG-Kanal",
+    "recommended_staging": "Empfohlen für das YASA-Staging",
+    "address_placeholder": "Straße Nr., PLZ Ort (optional)",
+    "pdf_age": "Alter:",
+    "pdf_sex": "Geschlecht",
+    "pdf_patient_id": "Patienten-ID:",
+    "pdf_scorer": "Auswerter:",
+    "pdf_institution": "Einrichtung:",
+    "pdf_page": "Seite",
+    "pdf_technician": "Techniker",
+    "pdf_equipment": "Gerät",
+    "pdf_rem_lat": "REM-Latenz",
+    "pdf_rem_periods": "REM-Perioden",
+    "pdf_mean_period": "Mittlere Periode",
+    "pdf_longest": "Längste",
+    "pdf_spont_arousals": "Spontane Arousals",
+    "pdf_detected_breaths": "Erkannte Atemzüge",
+    "pdf_mean_flattening": "Mittlerer Abflachungsindex",
+    "pdf_no_channel": "kein Kanal",
+    "pdf_plms_series": "PLM (in Serie)",
+    "pdf_plm_series": "PLM-Serien",
+    "pdf_fri_count": "Flussreduktionen ohne Kriterien",
+    "pdf_fri_index": "FRI (Flussreduktionsindex)",
+    "concl_empty": "Beurteilung durch den behandelnden Arzt zu ergänzen.",
+    "pdf_disc_screening": "Screening-Werkzeug und Zweitmeinung — ersetzt weder die manuelle Auswertung noch die ärztliche Diagnose.",
+    "pdf_role_physician": "Arzt",
+    "composition": "Zusammensetzung",
+    "pdf_phase": "Stadium",
+    "pdf_baseline_spo2": "Basis-SpO<sub>2</sub>",
+    "feat_bp_title": "Bandleistung",
+    "pdf_subtitle_psg": "AASM-Auswertung mit YASA",
+    "analysis_complete": "Analyse abgeschlossen!",
+    "analysis_failed": "Analyse fehlgeschlagen",
+    "analysis_in_progress": "Analyse läuft…",
+    "analysis_results": "Analyseergebnisse",
+    "analysis_running": "Analyse läuft",
+    "analysis_starting": "Analyse wird gestartet...",
+    "appears_on_reports": "erscheint auf allen Berichten",
+    "channel_select": "Kanalauswahl",
+    "comments_placeholder": "Optionale Bemerkungen für den Bericht...",
+    "date_of_birth": "Geburtsdatum",
+    "dob": "Geburtsdatum",
+    "deep_sleep": "Tiefschlaf",
+    "delete_study": "Untersuchung löschen",
+    "diagnosis_text": "Diagnosetext",
+    "download_edfplus": "EDF+ herunterladen",
+    "download_excel": "Excel herunterladen",
+    "download_fhir": "FHIR R4 herunterladen",
+    "download_pdf": "PDF herunterladen",
+    "edf_not_found": "Ursprüngliche EDF-Datei nicht gefunden. Neuanalyse nicht möglich.",
+    "edf_read_error": "Fehler beim Lesen der EDF-Datei",
+    "edit_report": "Bericht bearbeiten",
+    "epochs": "Epochen",
+    "extra_eeg_desc": "Für Spindel-, Slow-Wave- und Bandleistungsanalyse (Mehrfachauswahl)",
+    "lms_sleep": "LM im Schlaf",
+    "new_analysis": "Neue Analyse",
+    "other_file": "Weitere Datei hochladen",
+    "pdf_avg_apnea_dur": "Mittlere Apnoedauer",
+    "pdf_bb_apneas": "Apnoen (Atemzug für Atemzug)",
+    "pdf_bb_hypopneas": "Hypopnoen (Atemzug für Atemzug)",
+    "pdf_disc_verified": "Ergebnisse geprüft von {role} {name}. Die klinische Interpretation liegt in der Verantwortung des behandelnden Arztes.",
+    "pdf_dob": "Geburtsdatum:",
+    "pdf_rec_date": "Aufnahmedatum:",
+    "pdf_recording_date": "Aufnahmedatum",
+    "pdf_rei": "REI (Respiratorischer Ereignisindex)",
+    "pdf_rem_dur": "REM-Dauer",
+    "pdf_resp_arousals": "Respiratorische Arousals",
+    "pdf_role_tech": "Schlaftechniker",
+    "pdf_se": "Schlafeffizienz (SE)",
+    "pdf_snore_index": "Schnarchindex",
+    "pdf_snore_min": "Schnarchdauer",
+    "pdf_snore_pct": "Schnarchen % der TST",
+    "pdf_sol": "Einschlaflatenz (SOL)",
+    "pdf_titration_cpap": "Titrationsbericht — CPAP",
+    "pdf_titration_mra": "Titrationsbericht — UPS",
+    "pdf_total_lms": "LM gesamt",
+    "pdf_verified_by": "Dieser Bericht wurde von {role} {name} geprüft.",
+    "plm_criteria": "LM ≥8μV, Dauer 0,5–10 s | PLM-Serie ≥4 LM, Intervall 5–90 s | respiratorisch assoziierte LM ausgeschlossen | nur Schlafepochen | PLMI ≥15/h = klinisch bedeutsam",
+    "pneumo_channels": "Respiratorische und PLM-Kanäle",
+    "reanalyze_started": "Neuanalyse gestartet. Kanäle und Patientendaten auswählen.",
+    "recording_date": "Aufnahmedatum",
+    "recording_time": "Aufnahmezeit",
+    "recording_time_label": "Aufnahmezeit",
+    "relative_power_per_stage": "Relative Leistung pro Schlafstadium",
+    "report_header": "Berichtseinstellungen",
+    "report_saved": "Bericht gespeichert",
+    "respiratory_arousals": "Respiratorische Arousals",
+    "respiratory_summary": "Respiratorische Zusammenfassung",
+    "rpt_sec0a": "Aufnahme — Kanäle",
+    "rpt_sec1": "1  Schlafarchitektur  (AASM)",
+    "rpt_sec10b": "10b  Rhonchopathie (Schnarchanalyse)",
+    "rpt_sec2": "2  Schlafzyklen (NREM-REM)",
+    "rpt_sec3": "3  Schlafspindeln",
+    "rpt_sec8": "8  Respiratorische Analyse  (AASM Regel 1A + 1B)",
+    "rpt_sec8c": "8c  Atemzug-für-Atemzug-Analyse",
+    "rpt_sec9": "9  SpO2-Analyse",
+    "save_and_regenerate": "Speichern und PDF neu erzeugen",
+    "save_conclusion": "Beurteilung speichern und PDF erzeugen",
+    "scoring_profile_hint": "Steuert die Schwellen für Hypopnoe-Erkennung, SpO2-Kopplung und Signalglättung.",
+    "scoring_profile_title": "Scoring-Profil",
+    "sleep_analysis_report": "Schlafanalysebericht",
+    "sleep_cycles_detected": "Schlafzyklen erkannt",
+    "sleep_efficiency": "Schlafeffizienz",
+    "sleep_onset_latency": "Einschlaflatenz",
+    "sleep_statistics": "Schlafstatistik",
+    "start_analysis": "Analyse starten",
+    "study_type_hint": "Polygraphie: keine Schlafstadienbestimmung (REI statt AHI). Titration: Restereignisse unter Therapie.",
+    "tab_cycles": "Zyklen",
+    "tab_spindles": "Spindeln",
+    "total_events": "Ereignisse gesamt",
+    "total_lms": "LM gesamt",
+    "total_rem_duration": "REM-Dauer gesamt",
+    "total_sleep_time": "Gesamtschlafzeit (TST)",
+    "upload_btn": "Hochladen und analysieren",
+    "upload_btn_uploading": "Wird hochgeladen...",
+    "upload_channels": "Kanäle",
+    "upload_step1": "Schritt 1 von 3 · EDF hochladen",
+    "upload_title": "Aufnahme hochladen",
+    "upload_to_start": "Laden Sie eine EDF-Datei hoch, um zu beginnen.",
+    "upload_uploading": "Wird hochgeladen...",
+    "view_report": "Bericht anzeigen",
+    "worker_unavailable": "Die Analyse konnte nicht gestartet werden. Bitte den Worker-Dienst prüfen.",
+    "resp_type": "Typ",
+    "central_ahi_short": "Zentr.",
+    "central_ahi_full": "Zentraler Apnoe-Index (CAI, /h)",
+    "osas": "OSAS",
+    "csas": "ZSAS",
+    "osas_full": "Obstruktives Schlafapnoe-Syndrom",
+    "csas_full": "Zentrales Schlafapnoe-Syndrom (zentrale Ereignisse ≥ 50 % des AHI)",
+}
+for _k, _v in _DE_BLOK5.items():
+    TRANSLATIONS[_k]["de"] = _v
+
+# De sleutel werd gelezen (templates/event_review.html) maar bestond niet: de pagina toonde
+# de sleutelnaam.
+TRANSLATIONS["scoring_profile"] = {
+    "nl": "Scoringprofiel", "fr": "Profil de scoring", "en": "Scoring profile",
+    "de": "Scoring-Profil"}
+
+# Verslagteksten die hard in generate_pdf_report.py stonden en dus in elke taal Engels waren.
+TRANSLATIONS.update({
+    "pdf_profile_lbl": {"nl": "Profiel:", "fr": "Profil :", "en": "Profile:", "de": "Profil:"},
+    "pdf_hyp_rule_row": {
+        "nl": "Hypopnea (Regel 1A/B)", "fr": "Hypopnée (Règle 1A/B)",
+        "en": "Hypopnea (Rule 1A/B)", "de": "Hypopnoe (Regel 1A/B)"},
+    "pdf_supine_vs": {
+        "nl": "ruglig {s} vs. niet-ruglig {n}", "fr": "dorsal {s} vs non-dorsal {n}",
+        "en": "supine {s} vs non-supine {n}", "de": "Rückenlage {s} vs. Nicht-Rückenlage {n}"},
+    "pdf_n_events": {
+        "nl": "{n} events", "fr": "{n} événements", "en": "{n} events", "de": "{n} Ereignisse"},
+    "pdf_csr_reclass_name": {
+        "nl": "CSR-herclassificatie", "fr": "Reclassification RCS",
+        "en": "CSR reclassification", "de": "CSR-Reklassifizierung"},
+    "pdf_csr_reclass_desc": {
+        "nl": "CSR-gemarkeerd obstructief/gemengd → centraal (cardiaal artefact)",
+        "fr": "Obstructif/mixte marqué RCS → central (artefact cardiaque)",
+        "en": "CSR-flagged obstr/mixed → central (cardiac artifact)",
+        "de": "CSR-markiert obstruktiv/gemischt → zentral (kardiales Artefakt)"},
+    "pdf_mixed_decomp_name": {
+        "nl": "Ontleding gemengde apneus", "fr": "Décomposition des apnées mixtes",
+        "en": "Mixed decomposition", "de": "Zerlegung gemischter Apnoen"},
+    "pdf_mixed_decomp_desc": {
+        "nl": "Centraal deel ≥10 s → geherclassificeerd als centraal",
+        "fr": "Partie centrale ≥10 s → reclassée comme centrale",
+        "en": "Central portion ≥10 s → reclassified as central",
+        "de": "Zentraler Anteil ≥10 s → als zentral reklassifiziert"},
+    "pdf_ref": {"nl": "Ref", "fr": "Réf.", "en": "Ref", "de": "Ref."},
+})

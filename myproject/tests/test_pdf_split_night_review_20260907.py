@@ -139,7 +139,7 @@ def test_split_night_fenotypes_niet_beoordeeld(tmp_path):
     POSA werden gewoon beoordeeld over de hele nacht — de REM lag onder
     CPAP, dus zelfs het "nee" is onbewijsbaar."""
     txt = _render(_results(split=True), tmp_path, lang="nl")
-    assert "vs non-supine" not in txt
+    assert "vs. niet-ruglig" not in txt
     assert "vs NREM" not in txt, "REM-predominant-claim over de hele nacht"
     assert "niet beoordeelbaar op een split-night" in txt
     assert "positietherapie" not in txt.lower()
@@ -148,7 +148,7 @@ def test_split_night_fenotypes_niet_beoordeeld(tmp_path):
 
 def test_zonder_split_fenotypes_gewoon_beoordeeld(tmp_path):
     txt = _render(_results(split=False), tmp_path, lang="nl")
-    assert "vs non-supine" in txt
+    assert "vs. niet-ruglig" in txt
     assert "niet beoordeelbaar op een split-night" not in txt
 
 

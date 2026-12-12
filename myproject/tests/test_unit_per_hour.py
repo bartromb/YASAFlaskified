@@ -79,17 +79,6 @@ def test_een_engels_rapport_draagt_geen_nederlandse_eenheid():
         assert andere not in tekst, f"{taal} draagt {andere}: {tekst}"
 
 
-def test_het_nederlandstalige_psg_rapport_blijft_ongemoeid():
-    """`generate_psg_report.py` is één Nederlands rapport met hardgecodeerde
-    labels ("Drempel", "Ernst", "Bespreking PLM"). Daar is `/u` juist; alleen
-    de eenheid vertalen zou het inconsistent maken."""
-    pad = os.path.join(MY, "generate_psg_report.py")
-    with open(pad, encoding="utf-8") as f:
-        bron = f.read()
-    assert "Bespreking PLM" in bron and "Drempel" in bron
-    assert "unit_per_hour" not in bron
-
-
 def test_een_ontbrekende_waarde_wordt_geen_letterlijke_None():
     """`ss.get(k, "—")` geeft de default NIET terug als de sleutel bestaat met
     waarde None -- en dat is precies wat de signaaltoets van de hypoxic burden

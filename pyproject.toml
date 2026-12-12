@@ -60,6 +60,5 @@ files = [
     "myproject/study_type.py",
     "myproject/validation_metrics.py",
     "myproject/version.py",
-    "myproject/worker.py",
     "myproject/wsgi.py",
 ]

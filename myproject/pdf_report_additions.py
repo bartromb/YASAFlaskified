@@ -19,7 +19,6 @@ Integration:
       draw_snoring_crosstab,
       draw_stage_latencies,
       draw_ess_section,
-      draw_conclusion_section,
   )
 """
 
@@ -320,124 +319,12 @@ def draw_stage_latencies(story, hypno, t=None):
 # 4. ESS + OSAS SCORE
 # ═══════════════════════════════════════════════════════════════
 
-def compute_osas_score(results, ess=None):
+def draw_ess_section(story, results, ess=None, t=None):
     """
-    Compute the OSAS severity score from pipeline results.
-
-    O = Oxygen deficit (hypoxic burden)
-    S = Sleep disruption (arousal index)
-    A = Apnea frequency (AHI)
-    S = Symptoms (ESS)
-
-    Returns:
-        dict with O, S_sleep, A, S_symp, total, label, modifiers
-    """
-    # O — hypoxic burden
-    hb = 0
-    hb_data = results.get('hypoxic_burden', {})
-    if isinstance(hb_data, dict):
-        hb = hb_data.get('hypoxic_burden', 0) or 0
-    if hb < 20:
-        O = 0
-    elif hb < 50:
-        O = 1
-    elif hb <= 73:
-        O = 2
-    else:
-        O = 3
-
-    # S — arousal index (lives in arousal.summary, NOT respiratory.summary)
-    ari = 0
-    arousal_data = results.get('arousal', {})
-    arousal_summary = arousal_data.get('summary', {}) if isinstance(arousal_data, dict) else {}
-    ari = float(arousal_summary.get('arousal_index', 0) or 0)
-    if ari < 10:
-        S_sleep = 0
-    elif ari < 25:
-        S_sleep = 1
-    elif ari < 50:
-        S_sleep = 2
-    else:
-        S_sleep = 3
-
-    # A — AHI (lives in respiratory.summary)
-    resp = results.get('respiratory', {})
-    summary = resp.get('summary', {}) if isinstance(resp, dict) else {}
-    ahi = float(summary.get('ahi_total', summary.get('ahi', 0)) or 0)
-    if ahi < 5:
-        A = 0
-    elif ahi < 15:
-        A = 1
-    elif ahi < 30:
-        A = 2
-    else:
-        A = 3
-
-    # S — symptoms (ESS)
-    S_symp = None
-    if ess is not None:
-        if ess < 8:
-            S_symp = 0
-        elif ess < 11:
-            S_symp = 1
-        elif ess < 16:
-            S_symp = 2
-        else:
-            S_symp = 3
-
-    # Modifiers
-    modifiers = []
-    sup_ahi = summary.get('ahi_supine', 0) or 0
-    nonsup_ahi = summary.get('ahi_nonsupine', 0) or 0
-    if nonsup_ahi > 0 and sup_ahi / nonsup_ahi >= 2.0:
-        modifiers.append('p')
-
-    rem_ahi = summary.get('ahi_rem', 0) or 0
-    nrem_ahi = summary.get('ahi_nrem', 0) or 0
-    if nrem_ahi > 0 and rem_ahi / nrem_ahi >= 2.0:
-        modifiers.append('r')
-
-    # Beide sleutels hierboven bestonden niet, dus deze modifier kon NOOIT
-    # afgaan: `summary` kent `central_index`, niet `cahi`/`cai`, en
-    # `csr_detected` leeft in results["cheyne_stokes"], niet in de summary.
-    # De 'r'-modifier erboven werkt wel (ahi_rem/ahi_nrem bestaan), en dat is
-    # waarom het niemand opviel. Dit blok rendert overigens niet: sinds v0.15.0
-    # staat de OSAS-scoretabel default uit omdat ze niet gevalideerd is.
-    cai = summary.get('central_index', 0) or 0
-    csr = bool((results.get('cheyne_stokes') or {}).get('csr_detected', False))
-    if cai > 5 or csr:
-        modifiers.append('c')
-
-    # Build label
-    s_symp_str = str(S_symp) if S_symp is not None else '?'
-    label = f"O{O}S{S_sleep}A{A}S{s_symp_str}"
-    if modifiers:
-        label += '-' + ','.join(modifiers)
-
-    total = O + S_sleep + A + (S_symp if S_symp is not None else 0)
-    total = total if S_symp is not None else None
-
-    return {
-        'O': O, 'S_sleep': S_sleep, 'A': A, 'S_symp': S_symp,
-        'total': total,
-        'label': label,
-        'modifiers': modifiers,
-        'hb_value': round(hb, 1),
-        'ari_value': round(ari, 1),
-        'ahi_value': round(ahi, 1),
-        'ess_value': ess,
-    }
-
-
-def draw_ess_section(story, results, ess=None, t=None, include_severity_profile=False):
-    """
-    Draw ESS input and (optionally) the OSAS severity-profile score section.
+    Draw the ESS line.
 
     Args:
         ess: Epworth Sleepiness Scale score (0-24), or None if unknown
-        include_severity_profile: v0.15.0 — the O-S-A-S "OSAS severity profile"
-            score table is not a validated severity instrument and is OFF by
-            default in the clinical PDF. Only the ESS line is rendered.
     """
     tr = t if t else lambda x, **kw: x
 
@@ -463,124 +350,6 @@ def draw_ess_section(story, results, ess=None, t=None, include_severity_profile=
     story.append(Paragraph(ess_text, _body_style()))
     story.append(Spacer(1, 3*mm))
 
-    # v0.15.0: OSAS severity-profile score table off by default (not validated).
-    if not include_severity_profile:
-        return
-
-    # OSAS score
-    score = compute_osas_score(results, ess=ess)
-
-    story.append(Paragraph(
-        tr('OSAS severity profile'),
-        _subheading_style()))
-
-    data = [
-        [tr('Dimension'), tr('Metric'), tr('Value'),
-         tr('Grade (0-3)')],
-        ['O — ' + tr('Oxygen deficit'),
-         tr('Hypoxic burden'), f"{score['hb_value']} %·min/h",
-         str(score['O'])],
-        ['S — ' + tr('Sleep disruption'),
-         tr('Arousal index'), f"{score['ari_value']}/h",
-         str(score['S_sleep'])],
-        ['A — ' + tr('Apnea frequency'),
-         'AHI', f"{score['ahi_value']}/h",
-         str(score['A'])],
-        ['S — ' + tr('Symptoms'),
-         'ESS',
-         f"{score['ess_value']}/24" if score['ess_value'] is not None
-         else '?',
-         str(score['S_symp']) if score['S_symp'] is not None else '?'],
-    ]
-
-    col_w = [40*mm, 32*mm, 32*mm, 25*mm]
-    tbl = _make_table(data, col_widths=col_w)
-    story.append(KeepTogether([tbl]))
-    story.append(Spacer(1, 2*mm))
-
-    # Score summary line
-    mod_str = ''
-    if score['modifiers']:
-        mod_str = '  Modifiers: ' + ', '.join(
-            {'p': tr('positional'), 'r': tr('REM-dominant'),
-             'c': tr('central component')}[m]
-            for m in score['modifiers']
-        )
-
-    # Score summary line — v0.8.37: N/A total when ESS missing
-    if score['total'] is not None:
-        _total_str = f"{score['total']}/12"
-    else:
-        _total_str = "N/A"
-
-    story.append(Paragraph(
-        f"<b>{tr('OSAS code')}: {score['label']}</b>  "
-        f"({tr('total')}: {_total_str}){mod_str}",
-        _body_style()))
-    story.append(Spacer(1, 3*mm))
-
-
-# ═══════════════════════════════════════════════════════════════
-# 5. CONCLUSION / CLINICAL NOTES PLACEHOLDER
-# ═══════════════════════════════════════════════════════════════
-
-def draw_conclusion_section(story, clinical_notes=None, t=None):
-    """
-    Draw the conclusion section with optional pre-filled notes.
-
-    In the web UI, this maps to the report editor fields.
-    In the PDF, it provides structure for physician review.
-    """
-    tr = t if t else lambda x, **kw: x
-
-    story.append(Paragraph(
-        tr('Clinical assessment'),
-        _heading_style()))
-
-    sections = [
-        ('a', tr('Overall assessment'), ''),
-        ('b', tr('Conclusion'), ''),
-        ('c', tr('Recommendations'), ''),
-    ]
-
-    for letter, label, default_text in sections:
-        text = default_text
-        if clinical_notes and isinstance(clinical_notes, dict):
-            text = clinical_notes.get(label.lower(),
-                   clinical_notes.get(letter, default_text))
-
-        story.append(Paragraph(
-            f"<b>{letter}. {label}:</b>", _body_style()))
-
-        if text:
-            story.append(Paragraph(text, _body_style()))
-        else:
-            # Empty lines for handwritten notes if printed
-            story.append(Spacer(1, 12*mm))
-
-        story.append(Spacer(1, 2*mm))
-
-    # Signature lines
-    story.append(Spacer(1, 8*mm))
-    story.append(Paragraph(
-        '___________________________________&nbsp;&nbsp;&nbsp;&nbsp;'
-        '&nbsp;&nbsp;&nbsp;&nbsp;'
-        '_______________',
-        _body_style()))
-    story.append(Paragraph(
-        f'{tr("Physician signature")}'
-        '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;'
-        '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;'
-        '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;'
-        '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;'
-        f'{tr("Date")}',
-        ParagraphStyle('Sig', fontSize=7.5, textColor=DGRAY)))
-    story.append(Spacer(1, 4*mm))
-
-
-# ═══════════════════════════════════════════════════════════════
-# 6. SpO2 SATURATION BANDS (detailed breakdown)
-# ═══════════════════════════════════════════════════════════════
 
 def draw_spo2_bands(story, spo2_summary, tib_min, t=None):
     """

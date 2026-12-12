@@ -309,13 +309,13 @@ def _classbar(*, ahi, oahi, split_diag, rsum, lang, unit,
                f"<b>{sev}</b>   |   "
                + t("pdf_classbar_wholenight", lang).format(
                    ahi=f"{ahi:.1f}", oahi=f"{oahi:.1f}")
-               + f"   |   Profile: {prof_lbl}")
+               + f"   |   {t('pdf_profile_lbl', lang)} {prof_lbl}")
         return txt, sev, split_diag
     sev = _sev_with_syndrome(ahi, rsum, lang)
     osev = _sev(oahi, lang)
     txt = (f"{ahi_lbl} = {ahi:.1f}{unit}  →  <b>{sev}</b>   |   "
            f"{oahi_lbl} = {oahi:.1f}{unit}  →  <b>{osev}</b>{therapy_note}"
-           f"   |   Profile: {prof_lbl}")
+           f"   |   {t('pdf_profile_lbl', lang)} {prof_lbl}")
     return txt, sev, ahi
 
 
@@ -451,7 +451,8 @@ def _phenotype_summary_line(rsum, lang="nl", pneumo=None):
     if posa and posa.get("flag"):
         s = t("pdf_pheno_posa", lang)
         if posa.get("ahi_supine") is not None and posa.get("ahi_non_supine") is not None:
-            s += f" (supine {posa['ahi_supine']} vs non-supine {posa['ahi_non_supine']}{_UH})"
+            s += (" (" + t("pdf_supine_vs", lang).format(s=posa['ahi_supine'], n=posa['ahi_non_supine'])
+                  + f"{_UH})")
         tags.append(s)
     remp = ph.get("rem_predominant")
     if remp and remp.get("flag"):
@@ -1628,52 +1629,6 @@ def _kpi(items):
     return t
 
 # ── Figuren ────────────────────────────────────────────────────
-def _hypno_img(timeline, wc=16.2, hc=3.0, lang="nl"):
-    stages=[ep.get("stage","W") for ep in timeline]
-    # AASM standaard: W bovenaan, REM onderaan
-    order={"W":0,"N1":1,"N2":2,"N3":3,"R":4}
-    y=[order.get(s,0) for s in stages]; n=len(stages); x=np.arange(n)
-
-    fig,ax=plt.subplots(figsize=(wc/2.54,hc/2.54),dpi=180)
-    fig.patch.set_facecolor("white"); ax.set_facecolor("white")
-
-    # Stap-lijn (fijn)
-    ax.step(x,y,where="post",color="#1a3a5c",linewidth=0.7,alpha=0.9)
-
-    # Gekleurde blokjes per epoch (subtiel)
-    for i,(s,yv) in enumerate(zip(stages,y)):
-        ax.fill_between([i,i+1],[yv-.42,yv-.42],[yv+.42,yv+.42],
-                        color=STAGE_CLR.get(s,"#ccc"),alpha=0.35,linewidth=0)
-
-    # Y-as: W bovenaan (invert)
-    ax.set_yticks([0,1,2,3,4])
-    ax.set_yticklabels(["W","N1","N2","N3","REM"],fontsize=7,
-                       color="#1a3a5c",fontweight="600")
-    ax.set_ylim(-0.7,4.7)
-    ax.invert_yaxis()  # W bovenaan, REM onderaan
-
-    # X-as: tijd in uren
-    te=max(1,n//8); xt=np.arange(0,n+1,te)
-    ax.set_xlim(0,max(n,1))
-    ax.set_xticks(xt)
-    ax.set_xticklabels([f"{t*30/3600:.1f}h" for t in xt],fontsize=6,color="#6b7a99")
-    ax.set_xlabel(t("pdf_time_axis",lang),fontsize=7,color="#6b7a99")
-
-    # Horizontale lijnen per stadium (subtiel)
-    for yy in [0,1,2,3,4]:
-        ax.axhline(yy,color="#e0e6ed",linewidth=0.3,zorder=0)
-
-    # Grid en spines
-    ax.grid(axis="x",color="#e0e6ed",linewidth=0.3)
-    ax.spines[["top","right"]].set_visible(False)
-    ax.spines["left"].set_linewidth(0.4); ax.spines["left"].set_color("#b0b8c4")
-    ax.spines["bottom"].set_linewidth(0.4); ax.spines["bottom"].set_color("#b0b8c4")
-    ax.tick_params(axis="both",length=2,width=0.4,color="#b0b8c4")
-
-    plt.tight_layout(pad=0.3)
-    buf=io.BytesIO(); fig.savefig(buf,format="png",dpi=180,bbox_inches="tight"); plt.close(fig); buf.seek(0)
-    return Image(buf,width=wc*cm,height=hc*cm)
-
 def _spo2_img(ts,wc=16.2,hc=2.2):
     y=np.array(ts,dtype=float); x=np.arange(len(y))
     fig,ax=plt.subplots(figsize=(wc/2.54,hc/2.54),dpi=150)
@@ -1918,54 +1873,6 @@ _EPOCH_CH_ORDER = [
     ("spo2",            "$SpO_2$",      "#e74c3c"),
     ("snore",           "Snore",        "#8e44ad"),
 ]
-
-def _select_example_events(events, n=3):
-    """Selecteer representatieve events voor epoch-voorbeelden.
-
-    Strategie: 1 event met hoogste confidence, 1 langste event,
-    1 event met grootste desaturatie. Deduplicatie op tijdsoverlap.
-    """
-    if not events:
-        return []
-    # Filter alleen events met onset_s
-    valid = [e for e in events if e.get("onset_s") is not None]
-    if not valid:
-        return []
-
-    picks = {}
-
-    # Hoogste confidence
-    by_conf = sorted(valid, key=lambda e: e.get("confidence", 0), reverse=True)
-    if by_conf:
-        picks["best"] = by_conf[0]
-
-    # Langste event
-    by_dur = sorted(valid, key=lambda e: e.get("duration_s", 0), reverse=True)
-    if by_dur:
-        picks["longest"] = by_dur[0]
-
-    # Grootste desaturatie
-    by_desat = sorted(valid, key=lambda e: e.get("desaturation_pct", 0) or 0, reverse=True)
-    if by_desat and (by_desat[0].get("desaturation_pct") or 0) >= 3:
-        picks["desat"] = by_desat[0]
-
-    # Deduplicatie: events die <60s uit elkaar liggen zijn "hetzelfde"
-    result = []
-    for label, ev in picks.items():
-        overlap = False
-        for existing in result:
-            if abs(ev["onset_s"] - existing["onset_s"]) < 60:
-                overlap = True
-                break
-        if not overlap:
-            ev = dict(ev)
-            ev["_label"] = label
-            result.append(ev)
-        if len(result) >= n:
-            break
-
-    return result
-
 
 def epoch_panel_png(edf_path, channel_map, event, hypno=None,
                     pre_s=15, post_s=30, wc=16.2, hc_per_ch=1.2,
@@ -2279,57 +2186,6 @@ def load_panel_raw(edf_path, channel_map):
         logger.exception("signaalpanelen: EDF laden mislukt (%s)",
                          os.path.basename(str(edf_path)))
         return None
-
-
-def _build_epoch_examples(results, wc=16.2):
-    """Bouw epoch-voorbeeld Image objecten voor het PDF-rapport.
-
-    Returns list of (event_dict, Image) tuples, max 3.
-    """
-    edf_path = results.get("edf_path")
-    if not edf_path or not os.path.exists(str(edf_path)):
-        return []
-
-    pneumo = results.get("pneumo", {})
-    resp   = pneumo.get("respiratory", {})
-    events = resp.get("events", [])
-    if not events:
-        return []
-
-    # Kanaalmap: probeer pneumo_channels, dan meta.channels_used
-    ch_map = results.get("pneumo_channels", {})
-    if not ch_map:
-        ch_map = pneumo.get("meta", {}).get("channels_used", {})
-    if not ch_map:
-        return []
-
-    # Hypnogram voor stage-labels
-    hypno = None
-    timeline = results.get("timeline")
-    if timeline:
-        hypno = [ep.get("stage", "W") for ep in timeline]
-
-    picks = _select_example_events(events, n=3)
-    if not picks:
-        return []
-
-    # perf: read + load the EDF ONCE for all example events (only the channels
-    # the plots need), then reuse it. Previously each _plot_epoch_example
-    # re-read the full EDF — ~3x the load cost. Byte-identical (same channels,
-    # same sfreq, same full load_data). Falls back to per-event loading.
-    shared_raw = load_panel_raw(edf_path, ch_map)
-
-    images = []
-    for ev in picks:
-        try:
-            img = _plot_epoch_example(edf_path, ch_map, ev, hypno=hypno,
-                                       pre_s=15, post_s=30, wc=wc,
-                                       all_events=events, raw=shared_raw)
-            if img:
-                images.append((ev, img))
-        except Exception:
-            continue
-    return images
 
 
 # ══════════════════════════════════════════════════════════════
@@ -3050,17 +2906,6 @@ def _generate_pdf_report(results:dict, output_path:str,
     # ── END polygraphy skip ──────────────────────────────────────
 
     # ── 7b. SIGNAAL KWALITEIT & CONFIDENCE ─────────────────────
-    # STOND TOT NU TOE IN DODE CODE, EN DAT IS DE HELE LES
-    #
-    # Dit blok zat binnen `if has_sq:`, en `has_sq` staat sinds v0.15.0 HARD op
-    # False: de signaalkwaliteitssectie is toen op verzoek uit het klinische
-    # rapport gehaald. Het blok kon dus nooit renderen -- op een echte opname
-    # met ratio 1186x en `pair_gate_suspect=True` stond er niets in het
-    # rapport.
-    #
-    # De test die dit moest bewaken las de BRON op de aanwezigheid van
-    # `pair_gate_suspect` en slaagde. Aanwezigheid is geen bereikbaarheid. De
-    # vervangende test rendert een rapport en leest de PDF terug.
     # ── RIP-PAARPOORT ──────────────────────────────────────────
     # Deze stond tot v0.27.0 NERGENS in het rapport: de paarkwaliteit
     # werd alleen als badge in de webinterface getoond. Een clinicus las
@@ -3098,76 +2943,6 @@ def _generate_pdf_report(results:dict, output_path:str,
             story.append(Paragraph(f"• {_ln}", styles["SM"]))
         sp(0.08)
 
-
-    conf_rev = results.get("confidence_review", {})
-    sig_q = results.get("signal_quality", {})
-    sq_channels = sig_q.get("channels", {})
-    sq_warnings = sig_q.get("montage_warnings", [])
-    sq_grade = sig_q.get("overall_grade", "unknown")
-    # v0.15.0: signal-quality & confidence-review section removed from the clinical
-    # PDF (per site request — near-constantly graded "unusable"; kept in the web app).
-    has_sq = False
-
-    if has_sq:
-        story.append(_hdr(t("rpt_sec7b", lang),color=colors.HexColor("#e67e22"))); sp(0.1)
-
-        # Confidence review
-        n_low = conf_rev.get("n_low_confidence", 0)
-        pct_low = conf_rev.get("pct_low_confidence", 0)
-        if n_low > 0:
-            story.append(Paragraph(
-                t("pdf_staging_conf_line", lang).format(
-                    n_low=n_low,
-                    n_tot=conf_rev.get('n_epochs',0),
-                    pct=pct_low),
-                styles["B"]))
-            per_stage = conf_rev.get("per_stage_low", {})
-            if per_stage:
-                parts = [f"{k}: {v}" for k,v in sorted(per_stage.items(), key=lambda x: -x[1])]
-                story.append(Paragraph(
-                    t("pdf_low_conf_per_stage", lang).format(parts=', '.join(parts)),
-                    styles["SM"]))
-            sp(0.15)
-
-        # v0.8.22: Signal quality per channel
-        if sq_channels:
-            grade_label = {"good": t("pdf_grade_good",lang), "acceptable": t("pdf_grade_acceptable",lang),
-                           "poor": t("pdf_grade_poor",lang)}.get(sq_grade, sq_grade)
-            grade_clr = {"good": "#27ae60", "acceptable": "#e67e22",
-                         "poor": "#e74c3c"}.get(sq_grade, "#888")
-            story.append(Paragraph(
-                f"<b>{t('pdf_signal_quality',lang)}:</b> "
-                f"<font color='{grade_clr}'><b>{grade_label}</b></font>",
-                styles["B"])); sp(0.05)
-
-            sq_rows = []
-            for ch_name, ch_info in sorted(sq_channels.items()):
-                g = ch_info.get("quality_grade", _leeg(ch_info, "quality"))
-                g_clr = {"good":"#27ae60","acceptable":"#e67e22","poor":"#e74c3c"}.get(g,"#888")
-                sq_rows.append([
-                    ch_name,
-                    f"{ch_info.get('flat_pct', ch_info.get('flatline_pct', 0)):.1f}%",
-                    f"{ch_info.get('clip_pct', ch_info.get('clipping_pct', 0)):.1f}%",
-                    str(ch_info.get("n_disconnects", 0)),
-                    f"<font color='{g_clr}'>{g}</font>",
-                ])
-            if sq_rows:
-                story.append(KeepTogether([_tbl(
-                    [t("pdf_channel",lang), "Flat-line", "Clipping",
-                     "Disconnects", t("pdf_quality",lang)],
-                    sq_rows, [4, 2.5, 2.5, 2.5, 3])]))
-            sp(0.1)
-
-        # Montage warnings
-        if sq_warnings:
-            story.append(Paragraph(
-                f"<b><font color='#e74c3c'>{t('pdf_montage_warnings',lang)}:</font></b>",
-                styles["B"]))
-            for w in sq_warnings[:5]:
-                story.append(Paragraph(f"  ⚠ {w}", styles["SM"]))
-            sp(0.1)
-
-        sp(0.15)
 
     story.append(PageBreak())
 
@@ -3227,14 +3002,14 @@ def _generate_pdf_report(results:dict, output_path:str,
                         f"   |   {t('pdf_split_diag', lang)}: "
                         + (f"{_split_kort['diagnostic']:.1f}{_UH}"
                            if _split_kort["diagnostic"] is not None else "—")
-                        + f" ({t('split_short_plain', lang)})   |   Profile: {_prof_lbl}")
+                        + f" ({t('split_short_plain', lang)})   |   {t('pdf_profile_lbl', lang)} {_prof_lbl}")
             clr = GR
         if _ahi_ontbreekt:
             # Geen getal, dus ook geen ernstklasse en geen ernstkleur.
             _reden = rsum.get("index_unavailable_reason")
             _bar_txt = (t("pdf_index_unavailable", lang).format(idx=_ahi_lbl)
                         + (f" — {_reden}" if _reden else "")
-                        + f"   |   Profile: {_prof_lbl}")
+                        + f"   |   {t('pdf_profile_lbl', lang)} {_prof_lbl}")
             clr = GR
         ab = Table([[Paragraph(
             _bar_txt,
@@ -3384,7 +3159,7 @@ def _generate_pdf_report(results:dict, output_path:str,
             + ([str(_corrob("mixed", "both")),
                 str(_corrob("mixed", "thermistor_only")),
                 str(_corrob("mixed", "pressure_only"))] if _show_corrob else []),
-            ["Hypopnea (Rule 1A/B)",
+            [t("pdf_hyp_rule_row", lang),
              str(n_hyp), _v(rsum, "hypopnea_index", fmt="{:.1f}"),
              str(_hyp_conf("high")),
              str(_hyp_conf("moderate")),
@@ -3699,7 +3474,8 @@ def _generate_pdf_report(results:dict, output_path:str,
         elif _posa:
             _yn = t("pdf_pheno_yes", lang) if _posa.get("flag") else t("pdf_pheno_no", lang)
             _txt = (f"<b>{t('pdf_pheno_posa', lang)}:</b> {_yn} "
-                    f"(supine {_posa.get('ahi_supine')} vs non-supine {_posa.get('ahi_non_supine')} {_UH}"
+                    "(" + t("pdf_supine_vs", lang).format(s=_posa.get('ahi_supine'), n=_posa.get('ahi_non_supine'))
+                    + f" {_UH}"
                     + (f", {_posa.get('supine_non_supine_ratio')}×"
                        if _posa.get('supine_non_supine_ratio') is not None else "") + ")")
             if _posa.get("flag") and _posa.get("positional_therapy_candidate"):
@@ -3750,10 +3526,11 @@ def _generate_pdf_report(results:dict, output_path:str,
                  t("pdf_corrected",lang),
                  t("pdf_fix1_desc",lang)],
                 [t("pdf_fix2_name",lang),
-                 f"{n_spo2_cc} events",
+                 t("pdf_n_events", lang).format(n=n_spo2_cc),
                  t("pdf_fix2_desc",lang)],
                 [t("pdf_fix3_name",lang),
-                 (f"{n_csr_fl} events  →  {_idx_naam()} {ahi_csr:.1f}{_UH}" if ahi_csr else f"{n_csr_fl} events"),
+                 (t("pdf_n_events", lang).format(n=n_csr_fl)
+                  + (f"  →  {_idx_naam()} {ahi_csr:.1f}{_UH}" if ahi_csr else "")),
                  t("pdf_fix3_desc",lang)],
                 [t("pdf_fix4_name",lang),
                  t("pdf_fix4_impact", lang).format(n_noise=n_noise,
@@ -3782,15 +3559,15 @@ def _generate_pdf_report(results:dict, output_path:str,
             n_csr_recl = pp.get("n_csr_reclassified", 0) or 0
             if n_csr_recl > 0:
                 corr_rows.append(
-                    ["CSR reclassification",
-                     f"{n_csr_recl} → central",
-                     "CSR-flagged obstr/mixed → central (cardiac artifact)"])
+                    [t("pdf_csr_reclass_name", lang),
+                     f"{n_csr_recl} {t('pdf_to_central', lang)}",
+                     t("pdf_csr_reclass_desc", lang)])
             n_mix_decomp = pp.get("n_mixed_to_central", 0) or 0
             if n_mix_decomp > 0:
                 corr_rows.append(
-                    ["Mixed decomposition",
-                     f"{n_mix_decomp} → central",
-                     "Central portion ≥10 s → reclassified as central"])
+                    [t("pdf_mixed_decomp_name", lang),
+                     f"{n_mix_decomp} {t('pdf_to_central', lang)}",
+                     t("pdf_mixed_decomp_desc", lang)])
             story.append(KeepTogether([_tbl(
                 [t("pdf_correction",lang), t("pdf_impact",lang), t("pdf_explanation",lang)],
                 corr_rows, [4.0, 3.5, 9.5])]))
@@ -3918,165 +3695,6 @@ def _generate_pdf_report(results:dict, output_path:str,
         for _key, _kw in flow_sensor_notes(resp, pneumo):
             story.append(Paragraph(t(_key, lang).format(**_kw), styles["SM"]))
 
-        # ── Scoring profielen tabel ───────────────────────────────
-        _active_profile = pneumo.get("meta", {}).get("scoring_profile", "standard")
-        _prof_comp = pneumo.get("profile_comparison", {})
-
-        # OAHI per profile: show active profile result, others if comparison available
-        _oahi_strict    = _prof_comp.get("strict", {}).get("oahi")
-        _oahi_standard  = _prof_comp.get("standard", {}).get("oahi")
-        _oahi_sensitive = _prof_comp.get("sensitive", {}).get("oahi")
-
-        # Fill active profile from current results
-        if _active_profile == "strict" and _oahi_strict is None:
-            _oahi_strict = oahi
-        elif _active_profile == "standard" and _oahi_standard is None:
-            _oahi_standard = oahi
-        elif _active_profile == "sensitive" and _oahi_sensitive is None:
-            _oahi_sensitive = oahi
-
-        def _oahi_cell(val, is_active):
-            if val is not None:
-                s = f"{val:.1f}"
-                return f"\u25b6 {s}" if is_active else s
-            return "—"
-
-        _profiles_data = [
-            ["Strict",    "70% (\u226530%)", "30s",  "—",   "15s",
-             f"{t('pdf_no',lang)} (envelope)",
-             _oahi_cell(_oahi_strict, _active_profile == "strict")],
-            ["Standard",  "70% (\u226530%)", "45s",  "3s",  "15s",
-             f"{t('pdf_yes',lang)} (peak+env)",
-             _oahi_cell(_oahi_standard, _active_profile == "standard")],
-            ["Sensitive",  "75% (\u226525%)", "45s",  "5s",  "—",
-             f"{t('pdf_yes',lang)} (peak+env)",
-             _oahi_cell(_oahi_sensitive, _active_profile == "sensitive")],
-        ]
-        # Markeer actief profiel met *
-        _pmap = {"strict": 0, "standard": 1, "sensitive": 2}
-        _ai = _pmap.get(_active_profile, 1)
-        _profiles_data[_ai][0] = f"\u25b6 {_profiles_data[_ai][0]}"
-
-        _prof_hdr = [t("pdf_prof_header",lang), t("pdf_prof_hypopnea",lang), t("pdf_prof_nadir",lang), "Smoothing", "Cross-contam", t("pdf_prof_peak",lang), "OAHI"]
-        _prof_tbl = Table([_prof_hdr] + _profiles_data,
-                          colWidths=[2.0*cm, 2.3*cm, 1.6*cm, 1.6*cm, 2.0*cm, 2.8*cm, 1.8*cm])
-        _prof_tbl.setStyle(TableStyle([
-            ("FONTNAME",   (0,0), (-1,0), "Helvetica-Bold"),
-            ("FONTSIZE",   (0,0), (-1,-1), 6),
-            ("TEXTCOLOR",  (0,0), (-1,-1), colors.HexColor("#2c3e50")),
-            ("BACKGROUND", (0,0), (-1,0),  colors.HexColor("#e8edf3")),
-            ("BACKGROUND", (0, _ai+1), (-1, _ai+1), colors.HexColor("#d5f5e3")),
-            ("GRID",       (0,0), (-1,-1), 0.3, colors.HexColor("#c0c8d4")),
-            ("VALIGN",     (0,0), (-1,-1), "MIDDLE"),
-            ("TOPPADDING",    (0,0), (-1,-1), 2),
-            ("BOTTOMPADDING", (0,0), (-1,-1), 2),
-        ]))
-        # v0.15.0: strict/standard/sensitive "OSAS severity profile" comparison table
-        # removed from the clinical PDF (not validated as a severity instrument). The
-        # active profile is still named in the classification bar; the validated dual
-        # AHI (Rule 1A vs 1B) is shown above.
-        # story.append(_prof_tbl); sp(0.12)   # intentionally not rendered
-
-        # ── v0.23.0: profielmatrix, uitsluitend voor studies ───────────────
-        #
-        # Deze matrix vervangt de tabel hierboven NIET in het klinische rapport.
-        # Die is in v0.15.0 bewust verwijderd omdat hij niet gevalideerd is als
-        # ernstinstrument, en meerdere severities naast elkaar zetten nodigt uit
-        # tot lezen als alternatieve diagnoses. Dat besluit draai ik niet om als
-        # bijeffect van een rapportagevraag.
-        #
-        # De specificatie opent met "Wanneer een studie via YF loopt", en dat is
-        # precies de grens die het conflict oplost: de matrix is een
-        # studieartefact. Hij verschijnt als er een volledige profielvergelijking
-        # bestaat (`profile_comparison.json` met `_meta`) of als er een
-        # studieprofiel-set is geconfigureerd. Zonder dat blijft het klinische
-        # rapport ongewijzigd.
-        #
-        # De rijlabels en de regelset komen uit de registry — geen hard-coded
-        # parameterkolommen meer. Dat wás het echte defect in de tabel hierboven:
-        # "70% (≥30%)", "30s", "3s", "15s" kwamen uit geen enkele bron.
-        try:
-            from profile_matrix import build_matrix, fmt, fmt_delta
-
-            _pm_comparison = results.get("profile_comparison_full") or None
-            _pm_study = (results.get("study_profile_set") or {}) or None
-            if _pm_comparison or _pm_study:
-                _pm = build_matrix(pneumo, _pm_comparison)
-                _pm_rows = _pm["rows"]
-            else:
-                _pm_rows = []
-
-            if _pm_rows:
-                story.append(Paragraph(t("pdf_prof_matrix_title", lang), styles["H2"]))
-                _pm_hdr = [t("pdf_prof_matrix_profile", lang),
-                        t("pdf_prof_matrix_ruleset", lang),
-                        "AHI", "OAHI", "CAI", t("pdf_prof_matrix_events", lang),
-                        "RDI", t("pdf_prof_matrix_severity", lang),
-                        t("pdf_prof_matrix_delta", lang)]
-                _pm_body = []
-                for _r in _pm_rows:
-                    _label = _r["display_name"]
-                    if _r["is_frozen"]:
-                        _label = f"\U0001F512 {_label}"
-                    if _r["is_primary"]:
-                        _label = f"<b>\u25b6 {_label}</b>"
-                    _pm_body.append([
-                        _label, _r["ruleset"],
-                        fmt(_r["ahi"]), fmt(_r["oahi"]), fmt(_r["cai"]),
-                        fmt(_r["n_events"], 0), fmt(_r["rdi"]),
-                        _r["severity"],
-                        "—" if _r["is_primary"] else fmt_delta(_r["delta_ahi"]),
-                    ])
-                story.append(_tbl(_pm_hdr, _pm_body, [5.2, 4.4, 1.5, 1.5, 1.5, 1.4, 1.5, 2.0, 1.6]))
-                sp(0.08)
-
-                _fn = _pm["footnotes"]
-                _notes = []
-                if _fn["primary"]:
-                    _prim = next(r for r in _pm_rows if r["is_primary"])
-                    _notes.append(t("pdf_prof_matrix_fn_primary", lang).format(
-                        profile=_prim["display_name"]))
-                _notes.append(t("pdf_prof_matrix_fn_channels", lang))
-                if _fn["rdi_missing"]:
-                    _notes.append(t("pdf_prof_matrix_fn_rdi", lang))
-                if _fn["frozen_present"]:
-                    _notes.append(t("pdf_prof_matrix_fn_frozen", lang))
-                if _fn["experimental_present"]:
-                    _notes.append(t("pdf_prof_matrix_fn_experimental", lang))
-                if _fn["pre_config"]:
-                    _notes.append(t("pdf_prof_matrix_fn_preconfig", lang))
-                if _pm["primary_mismatch"]:
-                    _mm = _pm["primary_mismatch"]
-                    _notes.append(t("pdf_prof_matrix_fn_mismatch", lang).format(
-                        matrix=f"{_mm['matrix']:.1f}", head=f"{_mm['head']:.1f}"))
-                for _n in _notes:
-                    story.append(Paragraph(_n, styles["SM"]))
-                sp(0.12)
-        except Exception as _pm_exc:                       # noqa: BLE001
-            # Een rapport mag hier niet op stranden; een ontbrekende matrix is
-            # zichtbaar, een ontbrekend rapport is een incident.
-            logger.warning("profielmatrix niet gerenderd: %s", _pm_exc)
-
-        # v0.2.8: AHI Confidence Interval + Robustness Score
-        _ahi_intv = pneumo.get("ahi_interval", {})
-        _intv = _ahi_intv.get("interval")
-        _grade = _ahi_intv.get("robustness_grade", "")
-        if False and _intv and _grade:  # v0.15.0: AHI-robustness interval removed from PDF
-            _grade_colors = {"A": "#27ae60", "B": "#f39c12", "C": "#e74c3c"}
-            _gcol = _grade_colors.get(_grade, "#95a5a6")
-            _sev_strict = _ahi_intv.get("strict", {}).get("severity", "?")
-            _sev_std    = _ahi_intv.get("standard", {}).get("severity", "?")
-            _sev_sens   = _ahi_intv.get("sensitive", {}).get("severity", "?")
-            _interval_text = (
-                f'<b>AHI Interval: [{_intv[0]:.1f} – {_intv[1]:.1f}] /h</b>  '
-                f'<font color="{_gcol}"><b>Robustness: {_grade}</b></font>  '
-                f'({_sev_strict} → {_sev_std} → {_sev_sens})'
-            )
-            story.append(Paragraph(_interval_text, ParagraphStyle(
-                "AHI_interval", parent=styles["SM"], fontSize=7,
-                spaceAfter=2, spaceBefore=2,
-            )))
-            sp(0.1)
 
     # ── 8d. FLOW-REDUCTIE ZONDER CRITERIA (FRI) ──────────────
     rejected_hyps = resp.get("rejected_hypopneas", [])
@@ -4106,34 +3724,6 @@ def _generate_pdf_report(results:dict, output_path:str,
         story.append(Paragraph(
             f"<i>{t('pdf_fri_note_desat' if _arousaltak_uit else 'pdf_fri_note', lang)}</i>",
             styles["SM"])); sp(0.1)
-
-    # ── 8e. Signaalvoorbeelden ────────────────────────────────
-    # Blijft uit het RAPPORT; de visuele controle krijgt een eigen weergave.
-    #
-    # Stond hier sinds v0.8.36 uit met "epoch alignment nog niet correct".
-    # Die uitlijning is nagemeten en klopt: op een synthetische mixed-rate EDF
-    # met een dropout op een bekende plek, en op menselijk gescoorde events uit
-    # PSG-IPA (SN3, obstructief t=316,6 s, centraal t=241,8 s) valt de band
-    # exact op het event, met het effort-gedrag dat bij het type hoort.
-    # Vastgelegd in tests/test_epoch_panel_alignment.py.
-    #
-    # Wat wél stuk was — median ± 4·MAD dat de referentie-ademhaling wegklemde
-    # zodra het event stil genoeg was — is gerepareerd in _plot_epoch_example.
-    #
-    # Waarom het toch uit blijft: 400 events is ~73 s rendertijd en ~28 MB aan
-    # panelen. Een rapport is het verkeerde omhulsel voor een volledige
-    # eventcontrole; die hoort achter een aparte weergave die op aanvraag
-    # tekent.
-    # if not is_polygraphy:
-    #     epoch_imgs = _build_epoch_examples(results)
-    #     if epoch_imgs:
-    #         story.append(PageBreak())
-    #         story.append(_hdr(t("rpt_sec8e", lang), color=BLUE)); sp(0.1)
-    #         story.append(Paragraph(
-    #             t("pdf_epoch_intro", lang), styles["SM"])); sp(0.15)
-    #         for ev, img in epoch_imgs:
-    #             story.append(KeepTogether([img, Spacer(1, 0.15*cm)]))
-    #             sp(0.1)
 
     # ── 9. SpO2 ───────────────────────────────────────────────
     spo2=pneumo.get("spo2",{}); ss=spo2.get("summary",{})
@@ -4170,7 +3760,7 @@ def _generate_pdf_report(results:dict, output_path:str,
         _hbox_row = ([[t("pdf_hb_oximetry", lang),
                        str(_hbox_val) + " %·min" + _UH, ""]]
                      if _getal(_hbox_val) else [])
-        story.append(_tbl([t("pdf_param",lang),t("pdf_value",lang),"Ref"],[
+        story.append(_tbl([t("pdf_param",lang),t("pdf_value",lang),t("pdf_ref", lang)],[
             [t('pdf_mean_spo2', lang),  f"{ss.get('mean_spo2', _leeg(ss, 'avg_spo2'))} %", "≥ 95%"],
             [t('pdf_baseline_spo2', lang),    f"{_leeg(ss, 'baseline_spo2')} %",  ""],
             [t('pdf_min_spo2', lang),   f"{_leeg(ss, 'min_spo2')} %",  ""],
@@ -4326,7 +3916,7 @@ def _generate_pdf_report(results:dict, output_path:str,
     if _hr.get("success") and _hr_sum:
         story.append(_hdr(t('pdf_ecg_hr_title', lang))); sp(0.05)
         _hr_rows = [
-            [t("pdf_param", lang), t("pdf_value", lang), "Ref"],
+            [t("pdf_param", lang), t("pdf_value", lang), t("pdf_ref", lang)],
         ]
         # psgscoring 0.14.2 zet er een oordeel bij. Een minimum van 20,0 bpm is
         # de ondergrens van het plausibiliteitsfilter en niet de patiënt; bij
@@ -4352,7 +3942,7 @@ def _generate_pdf_report(results:dict, output_path:str,
         if _hr_sum.get("tachycardia_episodes"):
             _hr_data.append([t('pdf_tachycardia', lang), str(_hr_sum["tachycardia_episodes"]), ""])
         story.append(_tbl(
-            [t("pdf_param", lang), t("pdf_value", lang), "Ref"],
+            [t("pdf_param", lang), t("pdf_value", lang), t("pdf_ref", lang)],
             _hr_data, [8, 4.5, 4.5])); sp(0.15)
         if not _hr_ok:
             story.append(Paragraph(
@@ -4362,24 +3952,6 @@ def _generate_pdf_report(results:dict, output_path:str,
 
     # ── 11. BESLUIT (gestandaardiseerd AASM) ────────────────────
     story.append(_hdr(t("rpt_sec11", lang))); sp(0.1)
-
-    # Haal metrics op
-    ahi = float(rsum.get("ahi_total", 0) or 0)
-    oahi = float(rsum.get("oahi", 0) or 0)
-    sev = rsum.get("severity", "unknown")
-    spo2_min_v = _leeg(ss, "min_spo2") if spo2.get("success") else "—"
-    spo2_pct_v = _leeg(ss, "pct_below_90") if spo2.get("success") else "—"
-    plmi_v = float(ps.get("plm_index", 0) or 0) if plm.get("success") else 0
-    ai_v = float(asum.get("arousal_index", 0) or 0) if pneumo.get("arousal", {}).get("success") else 0
-    se_v = float(str(stats.get("SE", 0) or 0).replace("%", ""))
-    tst_v = float(str(stats.get("TST", 0) or 0))
-
-    # BMI
-    bmi_raw = pat.get("bmi", "")
-    try:
-        bmi_v = float(str(bmi_raw).replace(",", "."))
-    except (ValueError, TypeError):
-        bmi_v = None
 
     # Manuele diagnose overschrijft auto
     manual_diag = pat.get("diagnosis", "").strip()

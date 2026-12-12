@@ -1,5 +1,9 @@
 # YASAFlaskified Docker Setup - v6
 
+> `docker-compose.yml` is the reference: service `app` (container `kliniek_app`, gunicorn on port 5000,
+> published on 127.0.0.1:8071), `redis`, and `worker1` … `worker8`. Where this guide and the compose file
+> disagree, the compose file is right.
+
 Complete Docker deployment for YASAFlaskified with all production fixes integrated.
 
 ## ✅ All Fixes Included
@@ -37,7 +41,7 @@ chmod +x docker-init.sh
 ./docker-init.sh
 
 # 3. Access application
-# http://localhost:8000
+# http://localhost:8071
 ```
 
 That's it! The script handles everything automatically.
@@ -45,9 +49,9 @@ That's it! The script handles everything automatically.
 ## 📦 What Gets Created
 
 ### Containers
-- **yasaflaskified-web** - Flask app + Gunicorn (port 8000)
-- **yasaflaskified-worker** - RQ worker for background processing
-- **yasaflaskified-redis** - Redis message queue
+- **kliniek_app** (service `app`) - Flask app + Gunicorn (port 5000 in the container, published on 127.0.0.1:8071)
+- **kliniek_worker1 … kliniek_worker8** (services `worker1` … `worker8`) - RQ workers for background processing
+- **kliniek_redis** (service `redis`) - Redis message queue
 
 ### Volumes
 - `./uploads` - Uploaded EDF files (persistent)
@@ -70,16 +74,16 @@ docker compose ps
 docker compose logs -f
 
 # View specific service logs
-docker compose logs -f web
-docker compose logs -f worker
+docker compose logs -f app
+docker compose logs -f worker1
 docker compose logs -f redis
 
 # Restart all services
 docker compose restart
 
 # Restart specific service
-docker compose restart web
-docker compose restart worker
+docker compose restart app
+docker compose restart worker1
 
 # Stop all services
 docker compose down
@@ -95,17 +99,17 @@ docker compose down -v
 docker compose ps
 
 # Enter web container shell
-docker compose exec web /bin/bash
+docker compose exec app /bin/bash
 
 # Enter worker container shell
-docker compose exec worker /bin/bash
+docker compose exec worker1 /bin/bash
 
 # Check Redis
 docker compose exec redis redis-cli ping
 
 # View recent logs (last 50 lines)
-docker compose logs --tail=50 web
-docker compose logs --tail=50 worker
+docker compose logs --tail=50 app
+docker compose logs --tail=50 worker1
 
 # Follow logs in real-time
 docker compose logs -f
@@ -115,8 +119,8 @@ docker compose logs -f
 
 ```bash
 # Backup database
-docker compose exec web tar -czf /tmp/backup.tar.gz instance/
-docker cp yasaflaskified-web:/tmp/backup.tar.gz ./backup.tar.gz
+docker compose exec app tar -czf /tmp/backup.tar.gz instance/
+docker cp kliniek_app:/tmp/backup.tar.gz ./backup.tar.gz
 
 # Reset database (stop services first)
 docker compose down
@@ -144,19 +148,19 @@ docker compose ps
 
 # Expected output:
 # NAME                    STATUS
-# yasaflaskified-redis    Up (healthy)
-# yasaflaskified-web      Up (healthy)
-# yasaflaskified-worker   Up
+# kliniek_redis    Up (healthy)
+# kliniek_app      Up (healthy)
+# kliniek_worker1   Up
 ```
 
 ### Test Web Service
 
 ```bash
 # Test from within container
-docker compose exec web curl -f http://localhost:8000/login
+docker compose exec app python3 -c "import urllib.request; urllib.request.urlopen('http://localhost:5000/login')"
 
 # Test from host
-curl http://localhost:8000/login
+curl http://localhost:8071/login
 
 # Should return HTML login page
 ```
@@ -165,7 +169,7 @@ curl http://localhost:8000/login
 
 ```bash
 # Check worker logs
-docker compose logs worker | grep "Listening on default"
+docker compose logs worker1 | grep "Listening on default"
 
 # Should show: "*** Listening on default..."
 ```
@@ -191,7 +195,7 @@ docker compose exec redis redis-cli LLEN rq:queue:default
 docker compose logs
 
 # Check for port conflicts
-sudo lsof -i :8000
+sudo lsof -i :8071
 
 # Kill conflicting processes
 sudo pkill -9 -f "gunicorn"
@@ -204,14 +208,14 @@ docker compose up -d
 
 ```bash
 # Check worker status
-docker compose logs worker --tail=50
+docker compose logs worker1 --tail=50
 
 # Common fix: Restart worker
-docker compose restart worker
+docker compose restart worker1
 
 # If still failing: Rebuild
 docker compose down
-docker compose build worker
+docker compose build worker1
 docker compose up -d
 ```
 
@@ -274,7 +278,7 @@ Edit `config.json`:
 
 Then restart:
 ```bash
-docker compose restart web
+docker compose restart app
 ```
 
 ### Change Admin Password
@@ -285,7 +289,7 @@ docker compose restart web
 
 Or via database:
 ```bash
-docker compose exec web python3 -c "
+docker compose exec app python3 -c "
 from werkzeug.security import generate_password_hash
 from app import app, db, User
 with app.app_context():
@@ -304,7 +308,7 @@ with app.app_context():
 docker stats
 
 # Specific container
-docker stats yasaflaskified-web
+docker stats kliniek_app
 ```
 
 ### Disk Usage
@@ -346,7 +350,7 @@ nginx:
     - ./nginx.conf:/etc/nginx/nginx.conf:ro
     - ./ssl:/etc/nginx/ssl:ro
   depends_on:
-    - web
+    - app
 ```
 
 ### SSL/HTTPS Setup
@@ -371,7 +375,7 @@ docker compose restart nginx
 Set in docker-compose.yml:
 
 ```yaml
-web:
+app:
   environment:
     - REDIS_HOST=redis
     - REDIS_PORT=6379
@@ -383,7 +387,7 @@ web:
 
 Main configuration file (auto-generated):
 - Located at `./config.json`
-- Mounted into both web and worker containers
+- Mounted into the app and worker containers
 - Restart containers after changes
 
 ### Resource Limits
@@ -391,7 +395,7 @@ Main configuration file (auto-generated):
 Add to docker-compose.yml:
 
 ```yaml
-web:
+app:
   deploy:
     resources:
       limits:
@@ -413,8 +417,8 @@ DATE=$(date +%Y%m%d_%H%M%S)
 mkdir -p backups
 
 # Backup database
-docker compose exec web tar -czf /tmp/db_${DATE}.tar.gz instance/
-docker cp yasaflaskified-web:/tmp/db_${DATE}.tar.gz backups/
+docker compose exec app tar -czf /tmp/db_${DATE}.tar.gz instance/
+docker cp kliniek_app:/tmp/db_${DATE}.tar.gz backups/
 
 # Backup uploads and processed
 tar -czf backups/data_${DATE}.tar.gz uploads/ processed/
@@ -455,8 +459,8 @@ docker compose up -d
 After deployment, verify:
 
 - [ ] All 3 containers running (`docker compose ps`)
-- [ ] Web service healthy (`curl http://localhost:8000/login`)
-- [ ] Worker listening (`docker compose logs worker | grep Listening`)
+- [ ] Web service healthy (`curl http://localhost:8071/login`)
+- [ ] Worker listening (`docker compose logs worker1 | grep Listening`)
 - [ ] Redis responding (`docker compose exec redis redis-cli ping`)
 - [ ] Can login with admin credentials
 - [ ] Can upload EDF file

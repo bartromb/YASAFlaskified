@@ -68,26 +68,21 @@ def test_row_labels_come_from_the_registry():
 
 def test_no_hardcoded_profile_parameters_in_the_report_code():
     """
-    Het echte defect in de tabel die dit vervangt: kolommen als "70% (≥30%)",
-    "30s", "3s" kwamen uit geen enkele bron en konden dus uit de pas lopen met
-    de registry. Ze mogen niet terugkeren in de matrixcode.
+    Het echte defect in de oude profieltabel: kolommen als "70% (≥30%)", "30s", "3s" kwamen
+    uit geen enkele bron en konden dus uit de pas lopen met de registry.
 
-    De oude, niet-gerenderde tabel mag blijven staan — die is expliciet
-    uitgezet — dus dit kijkt uitsluitend naar het matrixblok.
+    Sinds blok 5 van de codelezing van 11-12-2026 zijn zowel die nooit getoonde tabel als het
+    matrixblok uit het klinische verslag geschrapt (niemand schreef de invoer van de matrix; het
+    profielrapport bestaat apart). De waarden mogen in de code van het verslag niet terugkeren.
     """
     src = (REPO / "generate_pdf_report.py").read_text(encoding="utf-8")
-    start = src.find("v0.23.0: profielmatrix")
-    assert start != -1, "het matrixblok is verdwenen uit generate_pdf_report.py"
-    end = src.find("profielmatrix niet gerenderd", start)
-    # Commentaarregels eruit: het blok LEGT UIT dat deze waarden er niet horen en
-    # citeert ze daarbij. Een test die prosa toetst in plaats van code zou de
-    # uitleg straffen en de eerste versie van deze test deed precies dat.
-    block = "\n".join(ln for ln in src[start:end].splitlines()
-                      if not ln.lstrip().startswith("#"))
-    for forbidden in ('"70%', "'70%", '"30s"', '"45s"', '"15s"', "≥30%", "≥25%"):
-        assert forbidden not in block, (
-            f"hard-coded profielparameter {forbidden!r} in de matrixcode; die "
+    assert "profielmatrix" not in src and "build_matrix" not in src
+    code = "\n".join(ln for ln in src.splitlines() if not ln.lstrip().startswith("#"))
+    for forbidden in ('"70%', "'70%", '"30s"', '"45s"', '"15s"', "70% (", "75% ("):
+        assert forbidden not in code, (
+            f"hard-coded profielparameter {forbidden!r} in de verslagcode; die "
             f"hoort uit de registry te komen")
+    assert "build_matrix" in (REPO / "generate_profile_report.py").read_text(encoding="utf-8")
 
 
 # ─────────────────────────────────────────────────────────────────────────

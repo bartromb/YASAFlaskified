@@ -1,3 +1,44 @@
+# Nog niet uitgebracht — codelezing 11-12-2026, blok 5 (onderhoud)
+
+**Geen wijziging aan psgscoring; de scoring is ongewijzigd. Geen versieverhoging.**
+
+- **Dode code weg (ruim 2200 regels).** `generate_psg_report.py`, `conclusions.py`, `worker.py`,
+  `gunicorn_config.py`; in `generate_pdf_report.py` de nooit getoonde profieltabel, de
+  profielmatrix (niemand schreef haar invoer), het uitgeschakelde AHI-interval, de
+  signaalkwaliteitssectie achter `has_sq = False`, `_hypno_img`, `_build_epoch_examples`,
+  `_select_example_events` en ongebruikte variabelen in het besluit; in
+  `pdf_report_additions.py` `compute_osas_score`, `draw_conclusion_section` en de tak
+  `include_severity_profile`; `tasks._extract_patient_info`; de staging via een externe
+  cloud-API in `yasa_analysis.py` (was onbereikbaar); 26 dubbele toegangscontroles in views
+  die de decorator al dragen.
+- **Hersteld.** Een verslag mislukte met een NameError (`oahi`) als de ademhalingsstap mislukt
+  was, er wel ademteugen waren en het profiel een oude naam droeg; het blok dat dit deed is weg.
+- **Schakelaars.** `ENABLE_RATE_LIMITING` en `REQUIRE_STRONG_PASSWORDS` zijn via de omgeving
+  uit te zetten ("0", "false", "no", "off"); de tekst "0" gold als aan. Standaard blijven beide
+  aan. **Let op bij uitrol:** staat een van beide in `.env` op 0, dan gaat hij nu echt uit.
+- **`/register`** volgt de rol (beheerder) in plaats van de gebruikersnaam "admin".
+- **Duits.** Zeven ontbrekende sleutels aangevuld en 337 teksten vertaald die Engels waren of
+  woord voor woord uit het Engels kwamen ("Schlaf Onset Latency", "Schnarchen % of TST",
+  "Conclusion to be completed by the treating physician"). **Niet door een moedertaalspreker
+  nagelezen.**
+- **Verslag.** "Profile:", "Hypopnea (Rule 1A/B)", "supine … vs non-supine", "events",
+  "CSR reclassification", "Mixed decomposition" en "Ref" stonden hard in de code en volgen nu
+  de taal van het verslag. De voettekst met website en auteursnaam is ongemoeid.
+- **Pagina's.** De sleutel `scoring_profile` bestond niet (de reviewpagina toonde de
+  sleutelnaam). De resultatenpagina toonde bij polygrafie "Kanaal: None" en droeg twee
+  Nederlandse etiketten in elke taal. De uploadpagina's zeiden "max 500 MB" terwijl de code
+  2 GB aanvaardt; de tekst volgt nu `MAX_CONTENT_LENGTH`.
+- **Vertaaltabel opgeruimd.** 62 sleutels zonder lezer weg (onder meer `concl_*` van het dode
+  conclusiebestand en `pdf_prof_*`), 55 vroegere dubbele definities weg; de eindtabel is voor
+  alle overige sleutels identiek (nagerekend).
+- **Documentatie.** `INSTALL.md`: uploadgrens 2 GB en uitleg bij 413. `DOCKER_README.md`:
+  dienst `app`, container `kliniek_app`, poort 8071/5000, zoals in compose.
+- **Toetsen (69 nieuw, 47 faalden eerst).** Elke route draagt een jobpoort of rolpoort of staat
+  op een uitdrukkelijke lijst; een gewone gebruiker komt op geen enkele rolroute; één
+  muterende route met CSRF ingeschakeld; de resultatenpagina rendert voor PSG, polygrafie en
+  split-night in vier talen en zonder AHI; FHIR zonder AHI voor elk studietype; Duits is geen
+  Engels voor sleutels met een lezer; geen onbestaande sleutel in een sjabloon.
+
 # v0.40.7 — 2026-12-12 — fouten op het verslag (codelezing 11-12, blok 2)
 
 **Geen wijziging aan psgscoring; de scoring is ongewijzigd.** Alleen wat verslag, Excel, FHIR en
