@@ -8,7 +8,7 @@ from openpyxl import Workbook
 from openpyxl.chart import RadarChart, Reference
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
-from result_shape import normalize_results, with_rem_latency
+from result_shape import normalize_results, split_state, with_rem_latency
 
 # ── Kleuren (hex zonder #) ──
 BG_BLAUW   = "1A3A5C"
@@ -445,9 +445,24 @@ def build_respiratory_sheet(wb, results):
         ("Tijd onder 90%",              ss.get("pct_below_90"),         "%"),
         ("Hypoxic burden",              ss.get("hypoxic_burden"),       "%·min/u"),
     ]
+    # Een split-night: de index over de hele nacht telt de uren onder CPAP mee. Tot 0.40.6 gaf
+    # dit blad alleen dat nachtgemiddelde, zonder vermelding.
+    split = split_state(pneumo)
+    if split is not None:
+        rijen[0] = (f"{index} hele nacht (split-night)", rsum.get("ahi_total"), "/u")
+        rijen[1:1] = [
+            (f"{index} diagnostisch deel (vóór CPAP)", split["diagnostic"], "/u"),
+            (f"{index} onder therapie", split["therapeutic"], "/u"),
+            ("Split-night",
+             "diagnostisch deel betrouwbaar" if split["reliable"]
+             else "te weinig slaap in het diagnostische deel voor een betrouwbare index", ""),
+        ]
+    if resp.get("manually_corrected"):
+        rijen.append(("Manuele correctie",
+                      "events manueel gecorrigeerd; de index is daarop aangepast", ""))
     for i, (label, waarde, eenheid) in enumerate(rijen, start=start + 1):
         write_data_row(ws, i, [label, "—" if waarde is None else safe(waarde), eenheid])
-    col_widths(ws, {"A": 34, "B": 18, "C": 12})
+    col_widths(ws, {"A": 38, "B": 18, "C": 12})
 
 
 def generate_excel_report(results: dict, output_path: str) -> str:

@@ -261,9 +261,9 @@ async function loadReport() {
     if (metrics.tst != null) mb.innerHTML +=
       `<span class="badge bg-dark">TST: ${metrics.tst} min</span>`;
 
-    // Diagnose tekst: manueel of auto
-    document.getElementById("diagText").value =
-      cData.manual_conclusion || autoConclusion;
+    // Alleen wat de arts zelf bewaarde. Het automatische voorstel staat achter de knop
+    // (resetDiag): vooraf ingevuld werd het met één klik de diagnose op het verslag.
+    document.getElementById("diagText").value = cData.manual_conclusion || "";
 
     // Patient info laden
     const rResp = await fetch(`/api/results/${JOB_ID}/report`);
@@ -395,7 +395,12 @@ async function saveReport() {
       let msg = "{{ t('report_saved') }}";
       if (result.pdf_regenerated) msg += " — {{ t('pdf_regenerated') }}";
       if (result.edfplus_regenerated) msg += " — {{ t('edfplus_regenerated') }}";
-      showAlert("success", msg);
+      if (!result.pdf_regenerated) {
+        // De gegevens zijn bewaard, maar het verslag is niet opnieuw gemaakt: de PDF is de oude.
+        showAlert("danger", "{{ t('saved_pdf_error') }}");
+      } else {
+        showAlert("success", msg);
+      }
       // Update PDF link timestamp to force refresh
       document.getElementById("btnPdf").href =
         `/results/${JOB_ID}/pdf?t=${Date.now()}`;

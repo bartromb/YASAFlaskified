@@ -94,7 +94,14 @@ from job_store import job_lock, resolve_edf_path, write_json_atomic
 from pneumo_analysis import detect_channels as pneumo_detect_channels
 from redis import Redis
 from report_logo import find_report_logo, job_id_of_logo, save_report_logo
-from result_shape import normalize_results, report_language, with_rem_latency
+from result_shape import (
+    fmt_index,
+    normalize_results,
+    report_language,
+    respiratory_view,
+    split_state,
+    with_rem_latency,
+)
 from rq import Queue
 from rq.job import Job as RQJob  # `Job` is de DB-tabel; dit is de RQ-job
 from rq.job import NoSuchJobError
@@ -796,6 +803,12 @@ def channel_type_badge(ch_name: str) -> str:
     if any(x in ch for x in ["SPO2","SAO2"]):
         return '<span class="badge bg-success">SpO2</span>'
     return '<span class="badge bg-secondary">?</span>'
+
+
+@app.template_filter("fmt_index")
+def _fmt_index_filter(value, decimals=1):
+    """Streepje voor een ontbrekend getal, 0.0 voor een gemeten nul."""
+    return fmt_index(value, decimals)
 
 
 @app.template_filter("duration_fmt")
@@ -2678,6 +2691,7 @@ def show_results(job_id):
     return render_template(
         "results_extended.html",
         data=data, job_id=job_id, pneumo=pneumo,
+        rv=respiratory_view(data),
         study_set=_study_set,
         has_profile_report=os.path.exists(_profile_pdf),
     )
@@ -3289,8 +3303,17 @@ def _applicable_conclusions(data: dict) -> list:
     se, tst = _getal(stats.get("SE")), _getal(stats.get("TST"))
     geen_staging = bool(data.get("is_polygraphy")) or se is None or tst is None
 
+    # De standaardbesluiten over OSAS horen bij een diagnostische nacht met overwegend
+    # obstructieve events. Tot 0.40.6 keek dit alleen naar de AHI: een nacht met 94 % centrale
+    # apneus kreeg "obstructief slaapapneusyndroom … CPAP eerste keuze", en een split-night of
+    # titratie kreeg het voorstel op het nachtgemiddelde of de residuele AHI.
+    from generate_pdf_report import _is_central_dominant
+    from study_type import is_titration
+    obstructief_beeld = not (_is_central_dominant(rsum) or split_state(pneumo) is not None
+                             or is_titration(data.get("study_type")))
+
     applicable = []
-    if ahi is not None:
+    if ahi is not None and obstructief_beeld:
         if ahi < 5 and plmi < 15 and not geen_staging and se >= 85:
             applicable.append("normal")
         if 5 <= ahi < 15:
@@ -3305,7 +3328,7 @@ def _applicable_conclusions(data: dict) -> list:
         applicable.append("insomnia")
 
     bmi = _getal(pat.get("bmi"))
-    if bmi and bmi > 28 and ahi is not None and ahi >= 5:
+    if bmi and bmi > 28 and ahi is not None and ahi >= 5 and obstructief_beeld:
         applicable.append("weight_loss")
     return applicable
 
@@ -3366,11 +3389,10 @@ def api_get_conclusion(job_id):
 
     applicable = _applicable_conclusions(data)
 
-    # Bouw auto-conclusie
-    auto_parts = []
-    for key in applicable:
-        auto_parts.append(STANDARD_CONCLUSIONS[key].get(lang, STANDARD_CONCLUSIONS[key]["en"]))
-    auto_conclusion = "\n".join(auto_parts)
+    # Het voorstel is de beschrijvende zin van het verslag (syndroom, split-night, polygrafie),
+    # zonder behandeladvies. De standaardbesluiten blijven als keuze naast het tekstvak staan.
+    from generate_pdf_report import descriptive_conclusion
+    auto_conclusion = descriptive_conclusion(data, lang)
 
     # Check of er een manuele conclusie opgeslagen is
     conclusion_path = os.path.join(app.config["UPLOAD_FOLDER"], f"{job_id}_conclusion.json")

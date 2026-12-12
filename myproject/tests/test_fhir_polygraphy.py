@@ -17,7 +17,7 @@ def test_een_polygrafie_wordt_niet_als_polysomnografie_gecodeerd():
     tekst = json.dumps(results_to_fhir(_als_worker(), JOB), ensure_ascii=False)
     assert "Polysomnography" not in tekst and "59282-4" not in tekst
     assert "Automated PSG analysis" not in tekst
-    assert "Polygraphy" in tekst and "REI = 22.0" in tekst
+    assert "Polygraphy" in tekst and "REI 22.0" in tekst
     assert "Apnea-Hypopnea Index (AHI)" not in tekst
     assert "Respiratory Event Index (REI)" in tekst
 

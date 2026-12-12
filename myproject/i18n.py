@@ -1256,7 +1256,7 @@ _DE_PATCH = {
     "pdf_duration": "Dauer:",
     "pdf_epoch_intro": "Representative respiratory events with pneumological channels. Red band = event duration.",
     "pdf_equipment": "Equipment",
-    "pdf_female": "Female",
+    "pdf_female": "Weiblich",
     "pdf_fri_count": "Flow Reductions Without Criteria",
     "pdf_fri_index": "FRI (Flow Reduction Index)",
     "pdf_fri_note": "Flussreduktionen (≥30 %, ≥10 s), die die Hypopnoe-Kriterien nicht erfüllen: keine Entsättigung ≥3 % und kein Arousal. Nicht im AHI enthalten. Klinisch relevant für die UARS/RDI-Beurteilung.",
@@ -1264,7 +1264,7 @@ _DE_PATCH = {
     "pdf_hypopnea": "Hypopnoe",
     "pdf_institution": "Institution:",
     "pdf_longest": "Longest",
-    "pdf_male": "Male",
+    "pdf_male": "Männlich",
     "pdf_mean_flattening": "Mean Flattening Index",
     "pdf_mean_period": "Mean Period",
     "pdf_mixed": "Gemischt Apnoe",
@@ -1312,7 +1312,7 @@ _DE_PATCH = {
     "pdf_total_lms": "Gesamt LMs",
     "pdf_value": "Wert",
     "pdf_verified_by": "This Bericht was verified by {role} {name}.",
-    "pdf_year": "years",
+    "pdf_year": "Jahre",
     "per_channel_summary": "Per channel summary",
     "per_event_table": "Per-event table",
     "phone": "Phone",
@@ -3278,10 +3278,10 @@ _V0102_PDF = {
         "de": "Der oben genannte Gesamt-AHI fasst beide Teile zusammen und verwässert damit die Diagnose. Bei einer Split-Night ist der diagnostische Teil die klinisch relevante Messung; der Therapieteil zeigt, ob die Behandlung wirkt.",
     },
     "pdf_split_short": {
-        "nl": "⚠ Te weinig slaap in dit deel voor een betrouwbare index.",
-        "fr": "⚠ Trop peu de sommeil dans cette partie pour un indice fiable.",
-        "en": "⚠ Too little sleep in this part for a reliable index.",
-        "de": "⚠ Zu wenig Schlaf in diesem Teil für einen verlässlichen Index.",
+        "nl": "Te weinig slaap in dit deel voor een betrouwbare index.",
+        "fr": "Trop peu de sommeil dans cette partie pour un indice fiable.",
+        "en": "Too little sleep in this part for a reliable index.",
+        "de": "Zu wenig Schlaf in diesem Teil für einen verlässlichen Index.",
     },
     "pdf_split_untyped": {
         "nl": "⚠ {pct}% van de events in dit deel kon niet getypeerd worden (effort-signaal); lees de kolom 'incl. ongetypeerd'.",
@@ -3298,10 +3298,10 @@ _V0102_PDF = {
     "pdf_split_ther":    {"nl": "AHI onder therapie", "fr": "AHI sous traitement",
                           "en": "AHI under therapy", "de": "AHI unter Therapie"},
     "pdf_pos_uncoded": {
-        "nl": "⚠ De houdingscodering van deze recorder is niet herkend; de labelvolgorde is een aanname. Lees deze rijen niet als een meting, en het POSA-fenotype is niet bepaalbaar.",
-        "fr": "⚠ Le codage de position de cet enregistreur n'est pas reconnu ; l'ordre des étiquettes est une hypothèse. Ne lisez pas ces lignes comme une mesure ; le phénotype POSA n'est pas déterminable.",
-        "en": "⚠ This recorder's position coding was not recognised; the label order is an assumption. Do not read these rows as a measurement, and the POSA phenotype cannot be determined.",
-        "de": "⚠ Die Positionskodierung dieses Rekorders wurde nicht erkannt; die Reihenfolge der Labels ist eine Annahme. Lesen Sie diese Zeilen nicht als Messung; der POSA-Phänotyp ist nicht bestimmbar.",
+        "nl": "De houdingscodering van deze recorder is niet herkend; de labelvolgorde is een aanname. Lees deze rijen niet als een meting, en het POSA-fenotype is niet bepaalbaar.",
+        "fr": "Le codage de position de cet enregistreur n'est pas reconnu ; l'ordre des étiquettes est une hypothèse. Ne lisez pas ces lignes comme une mesure ; le phénotype POSA n'est pas déterminable.",
+        "en": "This recorder's position coding was not recognised; the label order is an assumption. Do not read these rows as a measurement, and the POSA phenotype cannot be determined.",
+        "de": "Die Positionskodierung dieses Rekorders wurde nicht erkannt; die Reihenfolge der Labels ist eine Annahme. Lesen Sie diese Zeilen nicht als Messung; der POSA-Phänotyp ist nicht bestimmbar.",
     },
     "pdf_warn_topography": {
         "nl": "⚠ EEG-topografie atypisch: trage golven occipitaal in plaats van frontaal dominant, en spindels frontaal in plaats van frontocentraal maximaal. Controleer de kanaallabels en de montage van de recorder — de slaapstadiëring draaide op een van deze kanalen.",
@@ -5074,3 +5074,123 @@ _V0387_LANDING = {
     },
 }
 TRANSLATIONS.update(_V0387_LANDING)
+
+
+# v0.40.7 — resultatenpagina deelt de toestand van de studie met het verslag
+TRANSLATIONS.update({
+    "night_index_split": {
+        "nl": "{idx} hele nacht, split-night", "fr": "{idx} nuit entière, nuit divisée",
+        "en": "{idx} whole night, split-night", "de": "{idx} ganze Nacht, Split-Night"},
+    "whole_night": {"nl": "hele nacht", "fr": "nuit entière", "en": "whole night",
+                    "de": "ganze Nacht"},
+    "total_word": {"nl": "totaal", "fr": "total", "en": "total", "de": "gesamt"},
+    "split_short_plain": {
+        "nl": "te weinig slaap in dit deel voor een betrouwbare index",
+        "fr": "trop peu de sommeil dans cette partie pour un indice fiable",
+        "en": "too little sleep in this part for a reliable index",
+        "de": "zu wenig Schlaf in diesem Teil für einen verlässlichen Index"},
+    "split_short_headline": {
+        "nl": "Split-night: het diagnostische deel bevat te weinig slaap voor een betrouwbare index. De {idx} over de hele nacht telt de uren onder CPAP mee en draagt daarom geen ernstklasse.",
+        "fr": "Nuit divisée : la partie diagnostique contient trop peu de sommeil pour un indice fiable. L'{idx} de la nuit entière inclut les heures sous CPAP et ne porte donc pas de classe de sévérité.",
+        "en": "Split-night: the diagnostic part contains too little sleep for a reliable index. The whole-night {idx} includes the hours on CPAP and therefore carries no severity class.",
+        "de": "Split-Night: Der diagnostische Teil enthält zu wenig Schlaf für einen verlässlichen Index. Der {idx} der ganzen Nacht schließt die Stunden unter CPAP ein und trägt daher keine Schweregradklasse."},
+})
+
+# v0.40.7 — verslag: regel-label volgt de bibliotheek, polygrafie zonder PSG-etiketten,
+# één ernstklasse na een manuele correctie
+TRANSLATIONS.update({
+    "pdf_subtitle_psg": {"nl": "AASM-scoring via YASA", "fr": "AASM-scoring via YASA",
+                         "en": "AASM-scoring via YASA", "de": "AASM-scoring via YASA"},
+    "pdf_subtitle_pg": {
+        "nl": "AASM-scoring · polygrafie zonder slaapstadiëring",
+        "fr": "Scoring AASM · polygraphie sans stadification du sommeil",
+        "en": "AASM scoring · polygraphy without sleep staging",
+        "de": "AASM-Scoring · Polygraphie ohne Schlafstadienbestimmung"},
+    "pdf_rule_short_desat": {
+        "nl": "hypopneu: ≥3% desaturatie (arousaltak niet actief)",
+        "fr": "hypopnée : désaturation ≥3% (branche arousal non active)",
+        "en": "hypopnea: ≥3% desaturation (arousal limb not active)",
+        "de": "Hypopnoe: ≥3% Entsättigung (Arousal-Zweig nicht aktiv)"},
+    "pdf_rule_short_pg": {
+        "nl": "hypopneu: ≥3% desaturatie", "fr": "hypopnée : désaturation ≥3%",
+        "en": "hypopnea: ≥3% desaturation", "de": "Hypopnoe: ≥3% Entsättigung"},
+    "rpt_sec8_desat": {
+        "nl": "8  Respiratoire Analyse  (AASM v3, hypopneu op ≥3% desaturatie)",
+        "fr": "8  Analyse respiratoire  (AASM v3, hypopnée sur désaturation ≥3%)",
+        "en": "8  Respiratory Analysis  (AASM v3, hypopnea on ≥3% desaturation)",
+        "de": "8  Respiratorische Analyse  (AASM v3, Hypopnoe bei ≥3% Entsättigung)"},
+    "pdf_ahi_rule_desat_only": {
+        "nl": "≥30% flow + ≥3% desat (arousaltak niet actief in dit profiel)",
+        "fr": "≥30% débit + ≥3% désat (branche arousal non active dans ce profil)",
+        "en": "≥30% flow + ≥3% desat (arousal limb not active in this profile)",
+        "de": "≥30% Fluss + ≥3% Desat (Arousal-Zweig in diesem Profil nicht aktiv)"},
+    "pdf_ahi_rule_3pct": {
+        "nl": "≥30% flow + ≥3% desat", "fr": "≥30% débit + ≥3% désat",
+        "en": "≥30% flow + ≥3% desat", "de": "≥30% Fluss + ≥3% Desat"},
+    "pdf_ahi_dual_manual_note": {
+        "nl": "Deze tabel en de betrouwbaarheidskolommen hieronder tonen de automatische scoring van vóór de manuele correctie; de index in de balk hierboven is de gecorrigeerde.",
+        "fr": "Ce tableau et les colonnes de confiance ci-dessous montrent le scoring automatique d'avant la correction manuelle ; l'indice dans la barre ci-dessus est l'indice corrigé.",
+        "en": "This table and the confidence columns below show the automatic scoring from before the manual correction; the index in the bar above is the corrected one.",
+        "de": "Diese Tabelle und die Konfidenzspalten unten zeigen das automatische Scoring vor der manuellen Korrektur; der Index im Balken oben ist der korrigierte."},
+    "pdf_warn_events_edited": {
+        "nl": "Events zijn manueel gecorrigeerd. De AHI, de OAHI en de RDI zijn daarop aangepast; de indexen per slaapstadium en houding, de arousal-index, de fenotypes en de hypoxic burden dateren van vóór de correctie.",
+        "fr": "Des événements ont été corrigés manuellement. L'IAH, l'OAHI et le RDI ont été adaptés ; les indices par stade et par position, l'index d'arousal, les phénotypes et la charge hypoxique datent d'avant la correction.",
+        "en": "Events were manually corrected. The AHI, OAHI and RDI were adjusted accordingly; the indices per sleep stage and position, the arousal index, the phenotypes and the hypoxic burden date from before the correction.",
+        "de": "Ereignisse wurden manuell korrigiert. AHI, OAHI und RDI wurden entsprechend angepasst; die Indizes pro Schlafstadium und Lage, der Arousal-Index, die Phänotypen und die hypoxische Last stammen von vor der Korrektur."},
+    "pdf_fri_note_desat": {
+        "nl": "Flow-reducties (≥30%, ≥10s) die niet voldoen aan het hypopneucriterium: geen ≥3% desaturatie. Geen onderdeel van de AHI.",
+        "fr": "Réductions de débit (≥30%, ≥10s) ne répondant pas au critère d'hypopnée : pas de désaturation ≥3%. Non incluses dans l'IAH.",
+        "en": "Flow reductions (≥30%, ≥10s) not meeting the hypopnea criterion: no ≥3% desaturation. Not included in the AHI.",
+        "de": "Flussreduktionen (≥30%, ≥10s), die das Hypopnoe-Kriterium nicht erfüllen: keine ≥3% Entsättigung. Nicht im AHI enthalten."},
+    "pdf_disc_auto_desat": {
+        "nl": "Automatisch gegenereerd door YASAFlaskified v{version}. YASA AI-slaapstaging (~85% epoch-overeenkomst, Vallat &amp; Walker 2021). Respiratoire scoring volgens psgscoring (AASM v3; hypopneu op ≥3% desaturatie, arousaltak niet actief in dit profiel).",
+        "fr": "Généré automatiquement par YASAFlaskified v{version}. Staging du sommeil par YASA AI (~85% concordance par époque, Vallat &amp; Walker 2021). Scoring respiratoire par psgscoring (AASM v3 ; hypopnée sur désaturation ≥3%, branche arousal non active dans ce profil).",
+        "en": "Automatically generated by YASAFlaskified v{version}. YASA AI sleep staging (~85% epoch agreement, Vallat &amp; Walker 2021). Respiratory scoring by psgscoring (AASM v3; hypopnea on ≥3% desaturation, arousal limb not active in this profile).",
+        "de": "Automatisch generiert von YASAFlaskified v{version}. YASA AI-Schlafstaging (~85% Epoch-Übereinstimmung, Vallat &amp; Walker 2021). Respiratorisches Scoring durch psgscoring (AASM v3; Hypopnoe bei ≥3% Entsättigung, Arousal-Zweig in diesem Profil nicht aktiv)."},
+    "pdf_disc_auto_pg": {
+        "nl": "Automatisch gegenereerd door YASAFlaskified v{version}. Polygrafie zonder EEG: geen slaapstadiëring, indexen per uur registratietijd. Respiratoire scoring volgens psgscoring (AASM v3, hypopneu op ≥3% desaturatie).",
+        "fr": "Généré automatiquement par YASAFlaskified v{version}. Polygraphie sans EEG : pas de stadification du sommeil, indices par heure d'enregistrement. Scoring respiratoire par psgscoring (AASM v3, hypopnée sur désaturation ≥3%).",
+        "en": "Automatically generated by YASAFlaskified v{version}. Polygraphy without EEG: no sleep staging, indices per hour of recording. Respiratory scoring by psgscoring (AASM v3, hypopnea on ≥3% desaturation).",
+        "de": "Automatisch generiert von YASAFlaskified v{version}. Polygraphie ohne EEG: keine Schlafstadienbestimmung, Indizes pro Stunde Aufzeichnungszeit. Respiratorisches Scoring durch psgscoring (AASM v3, Hypopnoe bei ≥3% Entsättigung)."},
+    "pdf_snore_pct_pg": {
+        "nl": "Snurk % van registratietijd", "fr": "Ronflement % de l'enregistrement",
+        "en": "Snoring % of recording", "de": "Schnarchen % der Aufzeichnung"},
+    "pdf_endo_col_finding_pg": {
+        "nl": "Aanwijzing uit deze opname", "fr": "Indice dans cet enregistrement",
+        "en": "Clue in this recording", "de": "Hinweis in dieser Aufzeichnung"},
+})
+
+# De endotypenoot voor een polygrafie: dezelfde tekst, zonder het woord PSG.
+TRANSLATIONS["pdf_endo_note_pg"] = {
+    "nl": TRANSLATIONS["pdf_endo_note"]["nl"]
+        .replace("uit de standaard-PSG", "uit een standaardopname")
+        .replace("die een PSG niet", "die een slaaponderzoek niet"),
+    "fr": TRANSLATIONS["pdf_endo_note"]["fr"]
+        .replace("de la PSG standard", "d'un enregistrement standard")
+        .replace("que la PSG ne", "qu'un examen du sommeil ne"),
+    "en": TRANSLATIONS["pdf_endo_note"]["en"]
+        .replace("from the standard PSG", "from a standard recording")
+        .replace("a PSG does not", "a sleep study does not"),
+    "de": TRANSLATIONS["pdf_endo_note"]["de"]
+        .replace("aus der Standard-PSG", "aus einer Standardaufzeichnung")
+        .replace("die eine PSG nicht", "die eine Schlafuntersuchung nicht"),
+}
+
+TRANSLATIONS["pdf_flowlim_pos_hdr"] = {
+    "nl": "Flowbeperking en index per houding", "fr": "Limitation de débit et indice par position",
+    "en": "Flow limitation and index by position", "de": "Flusslimitation und Index nach Lage"}
+
+TRANSLATIONS["pdf_concl_split_short"] = {
+    # Zonder het getal van het diagnostische deel: dat is hier per definitie onbetrouwbaar.
+    "nl": "Split-night met te weinig slaap in het diagnostische deel voor een betrouwbare index: geen ernstklasse. De {idx} over de hele nacht ({night}{unit}) telt de uren onder CPAP mee.",
+    "fr": "Split-night avec trop peu de sommeil dans la partie diagnostique pour un indice fiable : pas de classe de sévérité. L'{idx} de la nuit entière ({night}{unit}) inclut les heures sous CPAP.",
+    "en": "Split-night with too little sleep in the diagnostic part for a reliable index: no severity class. The whole-night {idx} ({night}{unit}) includes the hours on CPAP.",
+    "de": "Split-Night mit zu wenig Schlaf im diagnostischen Teil für einen verlässlichen Index: keine Schweregradklasse. Der {idx} der ganzen Nacht ({night}{unit}) schließt die Stunden unter CPAP ein.",
+}
+
+TRANSLATIONS["pdf_flag_split_short"] = {
+    "nl": "Split-night gedetecteerd (CPAP vanaf {tijd}). Het diagnostische deel bevat te weinig slaap voor een betrouwbare index; de AHI in de kop is die over de hele nacht, telt de uren onder CPAP mee en draagt geen ernstklasse — zie de split-nightsectie.",
+    "fr": "Nuit divisée détectée (CPAP à partir de {tijd}). La partie diagnostique contient trop peu de sommeil pour un indice fiable ; l'IAH en tête est celui de la nuit entière, inclut les heures sous CPAP et ne porte pas de classe de sévérité — voir la section nuit divisée.",
+    "en": "Split-night detected (CPAP from {tijd}). The diagnostic part contains too little sleep for a reliable index; the AHI at the top is the whole-night value, includes the hours on CPAP and carries no severity class — see the split-night section.",
+    "de": "Split-Night erkannt (CPAP ab {tijd}). Der diagnostische Teil enthält zu wenig Schlaf für einen verlässlichen Index; der AHI im Kopf ist der Gesamtwert, schließt die Stunden unter CPAP ein und trägt keine Schweregradklasse — siehe Split-Night-Abschnitt.",
+}

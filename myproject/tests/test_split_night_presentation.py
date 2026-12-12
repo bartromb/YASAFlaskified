@@ -325,7 +325,7 @@ def test_de_criteriatabel_zegt_waarop_de_ernstkolom_rust():
     juist. Maar de ernstkolom classificeert dan wel een gemiddelde van twee
     onvergelijkbare helften, en dat hoort erbij te staan."""
     bron = _bron("generate_pdf_report.py")
-    i_tab = bron.index('t("pdf_ahi_dual_hdr", lang), "AHI"')
+    i_tab = bron.index('t("pdf_ahi_dual_hdr", lang), "REI" if is_polygraphy else "AHI"')
     i_note = bron.index("pdf_ahi_dual_split_note")
     assert i_note > i_tab, "de voetnoot staat niet bij de tabel"
     assert i_note - i_tab < 1200, "de voetnoot staat te ver van de tabel"
@@ -425,4 +425,6 @@ def test_de_criteriatabel_toont_geen_ernst_op_een_nachtgemiddelde():
     """
     src = _bron("generate_pdf_report.py")
     assert "def _dual_sev(v):" in src
-    assert 'return "—" if _split_diag is not None else _sev_with_syndrome' in src
+    # 0.40.7: dezelfde regel geldt na een manuele correctie en bij een te kort diagnostisch deel.
+    blok = src[src.index("def _dual_sev(v):"):][:300]
+    assert "_split_diag is not None" in blok and 'return "—"' in blok

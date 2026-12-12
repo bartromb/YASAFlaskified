@@ -141,10 +141,11 @@
         {{ stat_card("🛏️", t('sleep_efficiency'), s.SE, "%") }}
         {{ stat_card("😴", t('sleep_onset_latency'), s.SOL, "min") }}
         {{ stat_card("🌀", "WASO", s.WASO, "min") }}
-        {{ stat_card("💤", "N1", s.get('N1', '—'), "%") }}
-        {{ stat_card("😴", "N2", s.get('N2', '—'), "%") }}
-        {{ stat_card("🌊", "N3 (" ~ t('deep_sleep') ~ ")", s.get('N3', '—'), "%") }}
-        {{ stat_card("👁️", "REM", s.get('REM', '—'), "%") }}
+        {# `N1` … `REM` zijn minuten; de percentages staan onder `%N1` … `%REM`. #}
+        {{ stat_card("💤", "N1", s.get('%N1')|fmt_index, "%") }}
+        {{ stat_card("😴", "N2", s.get('%N2')|fmt_index, "%") }}
+        {{ stat_card("🌊", "N3 (" ~ t('deep_sleep') ~ ")", s.get('%N3')|fmt_index, "%") }}
+        {{ stat_card("👁️", "REM", s.get('%REM')|fmt_index, "%") }}
       </div>
 
       {# Volledige statistiekentabel #}
@@ -406,14 +407,27 @@
       {% set rsum = resp.get('summary', {}) %}
       {% if resp.get('success') and rsum %}
 
+      {% if rv.split %}
+      <div class="alert alert-warning py-2 small">
+        {% if rv.split.reliable %}{{ t('pdf_split_note') }}{% else %}{{ t('split_short_headline').format(idx=rv.idx) }}{% endif %}
+      </div>
+      {% endif %}
+      {% if rv.ahi is none %}
+      <div class="alert alert-warning py-2 small">{{ t('pdf_concl_unavailable').format(idx=rv.idx) }}{% if rv.reason %} ({{ rv.reason }}){% endif %}</div>
+      {% endif %}
+
       {# AHI / OAHI kaarten #}
       <div class="row g-3 mb-4">
         <div class="col-6 col-md-3">
-          <div class="card text-center shadow-sm border-{% if (rsum.ahi_total or 0) >= 30 %}danger{% elif (rsum.ahi_total or 0) >= 15 %}warning{% elif (rsum.ahi_total or 0) >= 5 %}info{% else %}success{% endif %}">
+          <div id="ahi-kaart" class="card text-center shadow-sm border-{{ rv.tone }}">
             <div class="card-body">
               <div class="fs-2">🫁</div>
-              <div class="fw-bold fs-4">{{ "%.1f"|format(rsum.ahi_total or 0) }}</div>
-              <div class="text-muted small">AHI (/u) — {{ rsum.severity or '—' }}</div>
+              <div class="fw-bold fs-4">{{ rv.headline_txt }}</div>
+              <div class="text-muted small">
+                {% if rv.headline_kind == 'split_diagnostic' %}{{ t('pdf_kpi_ahi_no_cpap') }} (/u)
+                {% elif rv.headline_kind == 'split_short' %}{{ t('night_index_split').format(idx=rv.idx) }} (/u)
+                {% else %}{{ rv.idx }} (/u){% if rv.severity %} — {{ rv.severity }}{% endif %}{% endif %}
+              </div>
             </div>
           </div>
         </div>
@@ -421,8 +435,8 @@
           <div class="card text-center shadow-sm">
             <div class="card-body">
               <div class="fs-2">🔴</div>
-              <div class="fw-bold fs-4">{{ "%.1f"|format(rsum.oahi or 0) }}</div>
-              <div class="text-muted small">OAHI (/u)</div>
+              <div class="fw-bold fs-4">{{ rsum.get('oahi')|fmt_index }}</div>
+              <div class="text-muted small">{{ t('pdf_obstructive_rei') if rv.is_polygraphy else 'OAHI' }} (/u)</div>
             </div>
           </div>
         </div>
@@ -453,14 +467,21 @@
           <table class="table table-sm table-striped mb-0">
             <tbody>
               <tr><td>{{ t('total_events') }}</td><td><strong>{{ rsum.n_ah_total or 0 }}</strong></td></tr>
-              <tr><td>{{ t('obstructive') }} apnea</td><td>{{ rsum.n_obstructive or 0 }} (index: {{ rsum.obstructive_index or '—' }})</td></tr>
-              <tr><td>{{ t('central') }} apnea</td><td>{{ rsum.n_central or 0 }} (index: {{ rsum.central_index or '—' }})</td></tr>
-              <tr><td>{{ t('mixed') }} apnea</td><td>{{ rsum.n_mixed or 0 }} (index: {{ rsum.mixed_index or '—' }})</td></tr>
-              <tr><td>{{ t('hypopnea') }}</td><td>{{ rsum.n_hypopnea or 0 }} (index: {{ rsum.hypopnea_index or '—' }})</td></tr>
-              <tr class="table-primary"><td><strong>AHI totaal</strong></td><td><strong>{{ "%.1f"|format(rsum.ahi_total or 0) }} /u — {{ rsum.severity or '—' }}</strong></td></tr>
-              <tr class="table-warning"><td><strong>OAHI</strong></td><td><strong>{{ "%.1f"|format(rsum.oahi or 0) }} /u — {{ rsum.oahi_severity or '—' }}</strong></td></tr>
-              <tr><td>AHI REM</td><td>{{ rsum.ahi_rem or '—' }}</td></tr>
-              <tr><td>AHI NREM</td><td>{{ rsum.ahi_nrem or '—' }}</td></tr>
+              <tr><td>{{ t('obstructive') }} apnea</td><td>{{ rsum.n_obstructive or 0 }} (index: {{ rsum.get('obstructive_index')|fmt_index }})</td></tr>
+              <tr><td>{{ t('central') }} apnea</td><td>{{ rsum.n_central or 0 }} (index: {{ rsum.get('central_index')|fmt_index }})</td></tr>
+              <tr><td>{{ t('mixed') }} apnea</td><td>{{ rsum.n_mixed or 0 }} (index: {{ rsum.get('mixed_index')|fmt_index }})</td></tr>
+              <tr><td>{{ t('hypopnea') }}</td><td>{{ rsum.n_hypopnea or 0 }} (index: {{ rsum.get('hypopnea_index')|fmt_index }})</td></tr>
+              <tr class="table-primary"><td><strong>{{ rv.idx }} {{ t('whole_night') if rv.split else t('total_word') }}</strong></td><td><strong>{{ rv.ahi_txt }} /u{% if rv.severity %} — {{ rv.severity }}{% endif %}</strong></td></tr>
+              <tr class="table-warning"><td><strong>{{ t('pdf_obstructive_rei') if rv.is_polygraphy else 'OAHI' }}</strong></td><td><strong>{{ rsum.get('oahi')|fmt_index }} /u{% if rv.night_claims and rsum.get('oahi') is not none and rsum.get('oahi_severity') %} — {{ rsum.oahi_severity }}{% endif %}</strong></td></tr>
+              {% if rv.split %}
+              <tr><td>{{ t('pdf_split_diag') }}</td><td>{{ rv.split.diagnostic|fmt_index }} /u{% if not rv.split.reliable %} — {{ t('split_short_plain') }}{% endif %}</td></tr>
+              <tr><td>{{ t('pdf_split_ther') }}</td><td>{{ rv.split.therapeutic|fmt_index }} /u</td></tr>
+              {% endif %}
+              {# Zonder slaapstadia bestaat er geen REM- of NREM-index. #}
+              {% if not rv.is_polygraphy %}
+              <tr><td>AHI REM</td><td>{{ rsum.get('ahi_rem')|fmt_index }}</td></tr>
+              <tr><td>AHI NREM</td><td>{{ rsum.get('ahi_nrem')|fmt_index }}</td></tr>
+              {% endif %}
               {% if rsum.ventilatory_burden is not none %}
               {% set _vb_c = rsum.n_central|default(0) %}
               {% set _vb_om = (rsum.n_obstructive|default(0)) + (rsum.n_mixed|default(0)) %}
@@ -490,13 +511,14 @@
               {% endif %}
               {% set ph = rsum.phenotypes or {} %}
               {% set posa = ph.positional_osa %}
-              {% if posa %}
+              {# Dezelfde poorten als het verslag: geen houdingsuitspraak bij een niet-herkende codering, en geen nachtoordeel op een split-night. #}
+              {% if posa and rv.posa_claimable %}
               <tr class="{{ 'table-warning' if posa.flag else '' }}"><td>{{ t('pdf_pheno_posa') }}</td>
                 <td>{{ t('pdf_pheno_yes') if posa.flag else t('pdf_pheno_no') }}
                     (supine {{ posa.ahi_supine }} / non-supine {{ posa.ahi_non_supine }} /u{% if posa.supine_non_supine_ratio %}, {{ posa.supine_non_supine_ratio }}×{% endif %}){% if posa.flag and posa.positional_therapy_candidate %} — {{ t('pdf_pheno_posa_therapy') }}{% endif %}</td></tr>
               {% endif %}
               {% set remp = ph.rem_predominant %}
-              {% if remp %}
+              {% if remp and rv.night_claims and not rv.is_polygraphy %}
               <tr class="{{ 'table-warning' if remp.flag else '' }}"><td>{{ t('pdf_pheno_rem') }}</td>
                 <td>{{ t('pdf_pheno_yes') if remp.flag else t('pdf_pheno_no') }}
                     (REM {{ remp.rem_ahi }} / NREM {{ remp.nrem_ahi }} /u, {{ remp.rem_nrem_ratio }}×)</td></tr>
@@ -975,7 +997,9 @@ function loadConclusion() {
 
       // Tekst: manueel of auto
       var ta = document.getElementById('conclusionText');
-      ta.value = data.manual_conclusion || data.auto_conclusion;
+      // Niet vooraf invullen: één klik op opslaan zette anders een automatische tekst als
+      // diagnose van de arts op het verslag. Het voorstel staat achter de knop ernaast.
+      ta.value = data.manual_conclusion || "";
 
       // Standaardbesluiten sidebar
       var sc = document.getElementById('stdConclusions');

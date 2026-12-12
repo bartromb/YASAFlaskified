@@ -112,3 +112,98 @@ def with_rem_latency(stats: dict | None) -> dict:
         if k == "Lat_REM":
             uit["Lat_REM_onset"] = rem_latency_from_onset(stats)
     return uit
+
+
+# ── Eén bron voor "welke index, welk label, welke toestand" ──────────────────────────────────
+# PDF, resultatenpagina, Excel en FHIR beantwoordden elk voor zich of een studie een polygrafie
+# is, of de nacht in twee delen valt en of er een getal is. De pagina kende geen van de drie.
+
+def position_is_coded(pneumo: dict | None) -> bool:
+    """Is de houdingscodering herkend? Zo niet, dan is elke rug/niet-rug-uitspraak een gok."""
+    samenvatting = ((pneumo or {}).get("position") or {}).get("summary") or {}
+    return str(samenvatting.get("position_mapping_method") or "") == "coded"
+
+
+def split_state(pneumo: dict | None) -> dict | None:
+    """De toestand van een split-night, of None als de nacht niet gesplitst is.
+
+    `reliable`: het diagnostische deel draagt een index. `diagnostic` en `therapeutic` zijn de
+    AHI die het beeld draagt (inclusief ongetypeerde apneus zodra die een vijfde uitmaken).
+    """
+    sn = (pneumo or {}).get("split_night") or {}
+    if not sn.get("detected"):
+        return None
+    seg = sn.get("segments") or {}
+
+    def _beste(deel):
+        d = seg.get(deel) or {}
+        v = d.get("ahi_incl_uncertain") if (d.get("uncertain_fraction") or 0) >= 0.20 else d.get("ahi")
+        try:
+            return float(v) if v is not None else None
+        except (TypeError, ValueError):
+            return None
+
+    return {"reliable": bool((seg.get("diagnostic") or {}).get("reliable")),
+            "diagnostic": _beste("diagnostic"), "therapeutic": _beste("therapeutic"),
+            "breakpoint_s": sn.get("breakpoint_s")}
+
+
+def _getal(v):
+    import math
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return None if math.isnan(f) else f
+
+
+def fmt_index(v, decimals: int = 1) -> str:
+    """Een index als tekst: een streepje als hij ontbreekt, en 0,0 als hij nul is.
+
+    `"%.1f" % (v or 0)` maakte van een niet-berekenbare AHI een groene 0,0; `v or "—"` maakte van
+    een gemeten 0,0 een streepje.
+    """
+    f = _getal(v)
+    return "—" if f is None else f"{f:.{decimals}f}"
+
+
+def severity_tone(ahi) -> str:
+    """Bootstrap-kleur bij een index; 'secondary' (grijs) als er geen getal is."""
+    f = _getal(ahi)
+    if f is None:
+        return "secondary"
+    return "danger" if f >= 30 else "warning" if f >= 15 else "info" if f >= 5 else "success"
+
+
+def respiratory_view(results: dict | None) -> dict:
+    """Wat de resultatenpagina over de ademhaling mag tonen, in dezelfde vorm als het verslag."""
+    results = results or {}
+    pneumo = results.get("pneumo") or {}
+    resp = pneumo.get("respiratory") or {}
+    rsum = resp.get("summary") or {}
+    is_pg = bool(results.get("is_polygraphy"))
+    split = split_state(pneumo)
+    ahi = _getal(rsum.get("ahi_total")) if resp.get("success") is not False else None
+
+    # De kop draagt het getal waarop de diagnose rust. Bij een split-night is dat het
+    # diagnostische deel; is dat te kort, dan is er geen getal dat een ernstklasse mag dragen.
+    kop, kop_soort = ahi, "night"
+    if split is not None:
+        if split["reliable"] and split["diagnostic"] is not None:
+            kop, kop_soort = split["diagnostic"], "split_diagnostic"
+        else:
+            kop_soort = "split_short"
+    classificeerbaar = kop is not None and kop_soort != "split_short"
+    return {
+        "is_polygraphy": is_pg,
+        "idx": "REI" if is_pg else "AHI",
+        "ahi": ahi, "ahi_txt": fmt_index(ahi),
+        "headline": kop, "headline_txt": fmt_index(kop), "headline_kind": kop_soort,
+        "tone": severity_tone(kop) if classificeerbaar else "secondary",
+        "severity": (rsum.get("severity") if (classificeerbaar and kop_soort == "night") else None),
+        "split": split,
+        # Nachtoordelen zijn op een split-night oordelen over twee onvergelijkbare helften.
+        "night_claims": split is None,
+        "posa_claimable": position_is_coded(pneumo) and split is None,
+        "reason": rsum.get("index_unavailable_reason") or resp.get("error"),
+    }

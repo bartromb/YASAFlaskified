@@ -197,7 +197,7 @@ def draw_position_stage_table(story, events, hypno, position_data,
     data.append([tr('Sleep time (min)')] + [_g(ct[k]['sleep_min'], '{:.0f}') for k in _CELLEN])
     data.append([tr('Respiratory events')] + [str(ct[k]['n_events']) for k in _CELLEN])
     data.append([tr('Mean duration (s)')] + [_g(ct[k]['mean_dur']) for k in _CELLEN])
-    data.append([f"AHI ({unit_per_hour})"] + [_g(ct[k]['ahi']) for k in _CELLEN])
+    data.append([f"{tr('AHI')} ({unit_per_hour})"] + [_g(ct[k]['ahi']) for k in _CELLEN])
 
     col_w = [38*mm, 30*mm, 34*mm, 28*mm, 34*mm]
     story.append(KeepTogether([_make_table(data, col_widths=col_w)]))

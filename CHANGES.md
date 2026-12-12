@@ -1,3 +1,33 @@
+# v0.40.7 — 2026-12-12 — fouten op het verslag (codelezing 11-12, blok 2)
+
+**Geen wijziging aan psgscoring; de scoring is ongewijzigd.** Alleen wat verslag, Excel, FHIR en
+resultatenpagina tonen.
+
+- **Vrije tekst.** Besluit, opmerkingen, kopvelden en kanaalnamen gaan ge-escapet het
+  PDF-verslag in: "<brief huisarts>" valt niet meer weg en een losse "<" laat het verslag niet
+  meer mislukken. Regeleinden blijven. De rapporteditor toont een mislukt verslag als fout.
+- **FHIR.** Geen behandeladvies meer; de conclusie is de beschrijvende zin van het verslag plus
+  het besluit van de arts. Geen code "No diagnosis"; een obstructieve code alleen bij een
+  diagnostische PSG die het verslag OSAS noemt. Een ontbrekend getal krijgt
+  `dataAbsentReason`. De datum is de opnamedatum. Observaties zijn `contained`.
+- **Resultatenpagina.** Stadia als percentage (waren minuten onder een %-teken); een
+  ontbrekende AHI is een streepje, een gemeten 0,0 blijft 0,0; REI bij polygrafie; split-night
+  en houdingscodering volgen de poorten van het verslag.
+- **Na een manuele eventcorrectie** draagt de criteriumtabel geen tweede ernstklasse en zegt ze
+  dat ze van vóór de correctie dateert; de waarschuwing volgt de taal van het verslag.
+- **Hypopneuregel.** Meldt psgscoring dat de arousaltak uit staat, dan zegt het verslag
+  "≥3% desat (arousaltak niet actief in dit profiel)" in plaats van "≥3% desat óf arousal".
+  **De formulering is een voorstel; Bart beslist.**
+- **Polygrafie.** Geen AHI-, TST-, PSG-, YASA- of arousal-etiketten meer: REI overal, eigen
+  ondertitel en disclaimer, geen RERA-uitleg.
+- **Split-night met te kort diagnostisch deel.** Geen ernstklasse op het nachtgemiddelde en
+  geen besluit "geen slaapapneu"; Excel en FHIR melden de split-night.
+- **Conclusievoorstel.** De beschrijvende zin van het verslag, zonder behandeladvies; het
+  tekstvak wordt niet meer vooraf ingevuld; OSAS-standaardbesluiten alleen bij een
+  diagnostische, niet centraal-dominante nacht.
+- **Leeftijd en geslacht.** Leeftijd op de opnamedatum (was: vandaag); geslacht in de taal van
+  het verslag.
+
 # v0.40.6 — 2026-12-12 — toegang en gegevensverlies (codelezing 11-12, blok 1)
 
 **Geen wijziging aan psgscoring (pin blijft 0.40.1); de scoring is ongewijzigd.** Bestaande
