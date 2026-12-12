@@ -31,6 +31,7 @@ import pandas as pd
 from generate_edfplus import generate_edfplus
 from generate_excel_report import generate_excel_report
 from generate_pdf_report import generate_pdf_report
+from job_store import job_lock, resolve_edf_path, write_json_atomic
 from pneumo_analysis import detect_channels as pneumo_detect_channels
 from pneumo_analysis import run_pneumo_analysis
 from result_shape import normalize_results, report_language
@@ -54,7 +55,6 @@ import redis as _redis
 from signal_io import (
     apply_dc_highpass,
     read_raw_signal,
-    source_candidates,
 )
 
 _progress_redis = None
@@ -795,8 +795,8 @@ def run_analysis_job(job_id: str, correction: dict | None = None) -> dict:
                              or cfg.get("language") or patient_info.get("lang") or "en"),
     }
     result_path = os.path.join(UPLOAD_FOLDER, f"{job_id}_results.json")
-    with open(result_path, "w", encoding="utf-8") as f:
-        json.dump(combined, f, indent=2, default=_json_serializer)
+    with job_lock(UPLOAD_FOLDER, job_id):
+        write_json_atomic(result_path, combined, indent=2, default=_json_serializer)
     logger.info("JSON opgeslagen")
     if _hypno_manueel is not None:
         # Pas nu: strandt de heranalyse eerder, dan horen resultaat en eventcorrecties nog bij elkaar.
@@ -1088,18 +1088,7 @@ def generate_edfplus_job(job_id: str) -> dict:
     output_path = os.path.join(UPLOAD_FOLDER, f"{job_id}_scored.edf")
 
     # Zoek origineel EDF-bestand: config -> glob fallback
-    edf_path = None
-    config_path = os.path.join(UPLOAD_FOLDER, f"{job_id}_config.json")
-    if os.path.exists(config_path):
-        try:
-            with open(config_path) as f:
-                edf_path = json.load(f).get("edf_path")
-        except Exception:
-            pass
-
-    if not edf_path or not os.path.exists(edf_path):
-        candidates = source_candidates(UPLOAD_FOLDER, job_id)
-        edf_path = candidates[0] if candidates else None
+    edf_path = resolve_edf_path(job_id, UPLOAD_FOLDER)
 
     if not edf_path or not os.path.exists(edf_path):
         logger.error("EDF niet gevonden voor job %s", job_id)
@@ -1373,8 +1362,8 @@ def regenerate_with_corrections(job_id: str) -> dict:
     results["analysis_warnings"] = _w
 
     _set_progress(job_id, 3, 6, "Resultaten opslaan...")
-    with open(result_path, "w") as f:
-        json.dump(results, f, indent=2, default=_json_serializer)
+    with job_lock(UPLOAD_FOLDER, job_id):
+        write_json_atomic(result_path, results, indent=2, default=_json_serializer)
 
     errors = []
 
@@ -1722,8 +1711,7 @@ def run_profile_comparison(edf_path: str, results_dir: str, *,
     import json
     import os
     json_path = os.path.join(results_dir, "profile_comparison.json")
-    with open(json_path, "w") as f:
-        json.dump(comparison, f, indent=2, default=str)
+    write_json_atomic(json_path, comparison, indent=2, default=str)
 
     # De eventlijsten apart, zodat profile_comparison.json leesbaar blijft.
     # Gemeten 0,35 MiB voor zeven profielen; het is geen reden voor een

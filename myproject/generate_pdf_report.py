@@ -2241,9 +2241,12 @@ def generate_pdf_report(results:dict, output_path:str,
     if pat_hdr.get("report_header_phone"):
         site["phone"] = pat_hdr["report_header_phone"]
     if pat_hdr.get("report_logo_path"):
-        logo_candidate = os.path.join(os.path.dirname(__file__), "static", "logos",
-                                       pat_hdr["report_logo_path"])
-        if os.path.exists(logo_candidate):
+        from report_logo import find_report_logo
+        logo_candidate = find_report_logo(pat_hdr["report_logo_path"],
+                                          upload_folder=os.path.dirname(output_path) or None)
+        if logo_candidate is None:
+            logo_candidate = find_report_logo(pat_hdr["report_logo_path"])
+        if logo_candidate:
             site["logo_path"] = logo_candidate
 
     on1,onN=_callbacks(site, lang=lang)

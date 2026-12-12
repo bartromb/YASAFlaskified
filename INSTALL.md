@@ -51,7 +51,7 @@ cp config.json.example config.json
 # Pas SECRET_KEY en ADMIN_PASSWORD aan in config.json (zie sectie 6)
 
 # 3. Omgevingsvariabelen aanmaken
-echo "SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(32))')" > .env
+echo "YASAFLASKIFIED_SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(32))')" > .env
 
 # 4. Datamappen aanmaken
 sudo mkdir -p /data/slaapkliniek/{uploads,processed,logs,instance}
@@ -150,7 +150,7 @@ Pas `config.json` aan:
 Maak ook het `.env` bestand aan (vereist door docker-compose):
 
 ```bash
-echo "SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(32))')" > .env
+echo "YASAFLASKIFIED_SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(32))')" > .env
 ```
 
 #### Toegangscontrole bij een verse installatie
@@ -372,7 +372,7 @@ docker compose logs app --tail=50
 |---|---|
 | `Address already in use` | `sudo lsof -i :8071` om te zien wat poort 8071 gebruikt |
 | `No such file: config.json` | `cp config.json.example config.json` en invullen |
-| `SECRET_KEY too short` | Minimaal 32 tekens vereist |
+| `SECRET_KEY ontbreekt of is de standaardwaarde` | Zonder eigen sleutel maakt de toepassing er zelf één aan in `instance/secret_key`; deze fout betekent dat die map niet beschrijfbaar is. Zet `SECRET_KEY` in `instance/config.json` of `YASAFLASKIFIED_SECRET_KEY` in `.env`, of maak de map beschrijfbaar |
 | `Permission denied /data/...` | `sudo chown -R $USER /data/slaapkliniek` |
 
 ### psgscoring niet gevonden

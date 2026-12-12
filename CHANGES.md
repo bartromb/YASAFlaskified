@@ -1,3 +1,37 @@
+# v0.40.6 — 2026-12-12 — toegang en gegevensverlies (codelezing 11-12, blok 1)
+
+**Geen wijziging aan psgscoring (pin blijft 0.40.1); de scoring is ongewijzigd.** Bestaande
+accounts, wachtwoorden en studies blijven werken; na de bijwerking kan één keer opnieuw aanmelden
+nodig zijn.
+
+**Toegang.**
+- **`/analyze`** controleert de vorm van het job-id en de toegang tot de studie. Eigenaar en
+  site van een bestaande studie veranderen niet meer bij een heranalyse, ook niet voor een studie
+  van vóór de Job-tabel: een collega die heranalyseert wordt geen eigenaar en krijgt geen wisrecht.
+- **Upload.** Elke gebruiker heeft een eigen naamruimte voor uploads; de opname krijgt op schijf
+  een willekeurige naam (de oorspronkelijke naam blijft in de Job-tabel, voor de weergave); het
+  serverpad zit niet meer in het antwoord.
+- **Verwijderen.** Het zoekpatroon is `{job}_*` in plaats van `{job}*`; het wisrecht volgt de
+  Job-tabel (het JSON-bestand blijft de terugval voor oude studies). **De opname zelf en de
+  Job-rij gaan nu mee weg**, tenzij een andere studie hetzelfde bestand gebruikt.
+- **Oude routes** `/process_file`, `/processing`, `/download`, `/upload_progress` en
+  `/progress_status` zijn geschrapt, met hun twee sjablonen.
+- **Logo.** Alleen PNG of JPEG tot 1 MB, onder een vaste naam in `uploads/logos`, geserveerd
+  achter de toegangspoort van de studie (voorheen: elk bestandstype onder `/static`).
+- **Sitebeheerder.** Beheert alleen gewone gebruikers van de eigen site; de rol vraagt een site.
+- **Sleutel en beheerder.** De toepassing draait niet meer op de standaardsleutel. Een
+  installatie zonder eigen `SECRET_KEY` maakt er zelf één aan in `instance/secret_key` (mode 600)
+  en blijft dus starten. `SECRET_KEY` uit `.env` telt nu mee (de gidsen schreven die naam voor,
+  de code las hem niet). Er wordt geen beheerder met het wachtwoord `admin` meer aangemaakt of
+  hersteld. Het onthoud-cookie krijgt dezelfde Secure-instelling als de sessie.
+
+**Gegevensverlies.**
+- Alle JSON-bestanden van een studie worden atomair geschreven, met een slot per studie.
+- Events, besluit, verslaggegevens en een hypnogramcorrectie worden geweigerd (409) zolang een
+  analyse loopt; een tweede indiening start geen tweede analyse.
+- Het bronbestand wordt op één plaats opgezocht; de EDF+-download wordt na een correctie nu echt
+  vernieuwd.
+
 # v0.40.5 — 2026-12-03 — REM-latentie vanaf het inslapen, leesbare zin bij een nacht zonder N3, oude editorroute
 
 **Geen wijziging aan psgscoring (pin blijft 0.40.1); de scoring is ongewijzigd.**

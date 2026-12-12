@@ -18,7 +18,7 @@ cd ~/YASAFlaskifiedv8
 
 # 2. .env aanmaken (eenmalig)
 cp .env.example .env
-python3 -c "import secrets; print(f'SECRET_KEY={secrets.token_hex(32)}')" >> .env
+python3 -c "import secrets; print(f'YASAFLASKIFIED_SECRET_KEY={secrets.token_hex(32)}')" >> .env
 
 # 3. Build en start
 docker compose build
@@ -52,7 +52,7 @@ sudo nginx -t && sudo systemctl restart nginx
 ```bash
 cd /data/slaapkliniek
 cp .env.example .env
-python3 -c "import secrets; print(f'SECRET_KEY={secrets.token_hex(32)}')" >> .env
+python3 -c "import secrets; print(f'YASAFLASKIFIED_SECRET_KEY={secrets.token_hex(32)}')" >> .env
 docker compose up -d --build
 ```
 

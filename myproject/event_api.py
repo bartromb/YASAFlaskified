@@ -28,6 +28,8 @@ import os
 import uuid
 from datetime import datetime, timezone
 
+from job_store import job_lock, write_json_atomic
+
 logger = logging.getLogger("yasaflaskified.event_api")
 
 # ── Event-types ────────────────────────────────────────────────────────────
@@ -162,7 +164,7 @@ def _map_yasa_type(yasa_type: str) -> str:
 
 # ── Opslaan ───────────────────────────────────────────────────────────────────
 
-def save_events(job_id: str, upload_folder: str,
+def _save_events(job_id: str, upload_folder: str,
                 events: list[dict], scorer: str = "manueel") -> dict:
     """
     Sla gecorrigeerde event-lijst op en herbereken AHI/OAHI/RDI.
@@ -184,8 +186,7 @@ def save_events(job_id: str, upload_folder: str,
         "saved_at":     _now_iso(),
     }
 
-    with open(path, "w") as f:
-        json.dump(payload, f, indent=2)
+    write_json_atomic(path, payload, indent=2)
 
     # Sync naar results.json
     _sync_to_results(job_id, upload_folder, stats, events)
@@ -193,6 +194,13 @@ def save_events(job_id: str, upload_folder: str,
     logger.info("Events opgeslagen voor %s: %d events, AHI=%.1f",
                 job_id, len(events), stats.get("ahi_total", 0))
     return stats
+
+
+
+def save_events(job_id: str, upload_folder: str, *args, **kwargs):
+    """Sla de eventlijst op en werk results.json bij, onder het slot van de studie."""
+    with job_lock(upload_folder, job_id):
+        return _save_events(job_id, upload_folder, *args, **kwargs)
 
 
 def _get_tst_hours(job_id: str, upload_folder: str) -> float:
@@ -358,8 +366,7 @@ def _sync_to_results(job_id: str, upload_folder: str, stats: dict,
             })
         data["analysis_warnings"] = waarsch
 
-        with open(res_path, "w") as f:
-            json.dump(data, f, indent=2)
+        write_json_atomic(res_path, data, indent=2)
         if den:
             # Wat de editor terugkrijgt moet hetzelfde getal zijn als wat het verslag toont.
             for veld in ("ahi_total", "oahi", "rdi"):
@@ -370,6 +377,22 @@ def _sync_to_results(job_id: str, upload_folder: str, stats: dict,
         logger.warning("Sync naar results.json mislukt: %s", e)
 
 
+def _onder_slot(func):
+    """Lezen, wijzigen en terugschrijven van de events als één geheel per studie.
+
+    Zonder slot las een tweede klik (dubbelklik, twee tabbladen) dezelfde lijst en schreef de
+    ene wijziging de andere weg; hetzelfde gold tegenover een worker die results.json schrijft.
+    """
+    import functools
+
+    @functools.wraps(func)
+    def wrapper(job_id, upload_folder, *args, **kwargs):
+        with job_lock(upload_folder, job_id):
+            return func(job_id, upload_folder, *args, **kwargs)
+    return wrapper
+
+
+@_onder_slot
 def add_event(job_id: str, upload_folder: str,
               ev_type: str, t_start: float,
               duration: float, scorer: str = "manueel") -> dict:
@@ -390,10 +413,11 @@ def add_event(job_id: str, upload_folder: str,
     }
     events.append(new_ev)
     events.sort(key=lambda e: e["t_start"])
-    stats = save_events(job_id, upload_folder, events, scorer)
+    stats = _save_events(job_id, upload_folder, events, scorer)
     return {"event": new_ev, "stats": stats}
 
 
+@_onder_slot
 def remove_event(job_id: str, upload_folder: str,
                  event_id: str, scorer: str = "manueel") -> dict:
     """Verwijder event op ID en sla op."""
@@ -402,10 +426,11 @@ def remove_event(job_id: str, upload_folder: str,
     events = [e for e in events if e.get("id") != event_id]
     if len(events) == before:
         raise KeyError(f"Event {event_id} niet gevonden")
-    stats = save_events(job_id, upload_folder, events, scorer)
+    stats = _save_events(job_id, upload_folder, events, scorer)
     return {"removed": event_id, "stats": stats}
 
 
+@_onder_slot
 def toggle_event_at(job_id: str, upload_folder: str,
                     ev_type: str, t_click: float,
                     default_duration: float,
@@ -452,7 +477,7 @@ def toggle_event_at(job_id: str, upload_folder: str,
         events.sort(key=lambda e: e["t_start"])
         action = "added"
 
-    stats = save_events(job_id, upload_folder, events, scorer)
+    stats = _save_events(job_id, upload_folder, events, scorer)
     return {"action": action, "event": ev_ref, "stats": stats}
 
 

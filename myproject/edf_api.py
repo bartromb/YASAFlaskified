@@ -16,9 +16,7 @@ Routes (geregistreerd in app.py via register_edf_api(app)):
       → meerdere epochs in één request (max 10)
 """
 
-import json
 import logging
-import os
 
 import numpy as np
 
@@ -73,32 +71,9 @@ def _detect_ch_type(name: str) -> str:
 
 
 def _edf_path_for_job(job_id: str, upload_folder: str) -> str | None:
-    """Zoek het EDF-bestand voor een job_id."""
-    # 1. Uit config.json van de job
-    cfg_path = os.path.join(upload_folder, f"{job_id}_config.json")
-    if os.path.exists(cfg_path):
-        try:
-            with open(cfg_path) as f:
-                cfg = json.load(f)
-            edf = cfg.get("edf_path")
-            if edf and os.path.exists(edf):
-                return edf
-        except Exception:
-            pass
-
-    # 2. Uit results.json
-    res_path = os.path.join(upload_folder, f"{job_id}_results.json")
-    if os.path.exists(res_path):
-        try:
-            with open(res_path) as f:
-                data = json.load(f)
-            edf = data.get("meta", {}).get("edf_path")
-            if edf and os.path.exists(edf):
-                return edf
-        except Exception:
-            pass
-
-    return None
+    """Zoek het EDF-bestand voor een job_id (één bron: job_store.resolve_edf_path)."""
+    from job_store import resolve_edf_path
+    return resolve_edf_path(job_id, upload_folder)
 
 
 # ── Cache (LRU, max 3 EDF-bestanden per worker) ──────────────────────────────

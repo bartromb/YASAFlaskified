@@ -399,6 +399,9 @@ async function saveReport() {
       // Update PDF link timestamp to force refresh
       document.getElementById("btnPdf").href =
         `/results/${JOB_ID}/pdf?t=${Date.now()}`;
+    } else if (result.busy) {
+      // Niets opgeslagen: er loopt een analyse voor deze studie.
+      showAlert("danger", result.error);
     } else {
       showAlert("warning", "{{ t('saved_but') }} " + (result.error || "{{ t('unknown_error') }}"));
     }

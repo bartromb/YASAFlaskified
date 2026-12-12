@@ -133,9 +133,13 @@ def test_assemble_file_cannot_escape_via_final_filename(handler, tmp_path):
     file_id = "abcdef"
     handler.save_chunk(file_id, 0, _chunk(b"data"))
 
-    with pytest.raises(UploadError):
-        handler.assemble_file(file_id, 1, "../evil.edf")
+    # Sinds 0.40.6 bepaalt de meegegeven naam alleen nog de extensie: de opname krijgt op
+    # schijf een willekeurige naam. Ontsnappen via de naam kan dus niet meer; dat het bestand
+    # binnen de uploadmap belandt, is wat hier vastligt.
+    pad = handler.assemble_file(file_id, 1, "../evil.edf")
 
+    assert os.path.dirname(pad) == os.path.realpath(str(tmp_path / "uploads"))
+    assert "evil" not in os.path.basename(pad)
     assert not (tmp_path / "evil.edf").exists(), \
         "assembled file escaped the upload directory"
 

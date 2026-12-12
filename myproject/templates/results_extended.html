@@ -1022,7 +1022,11 @@ function saveConclusion() {
     btn.disabled = false;
     btn.textContent = '💾 {{ t("save_conclusion") }}';
     var st = document.getElementById('conclusionStatus');
-    if (data.pdf_regenerated) {
+    if (data.busy) {
+      // Niets opgeslagen: er loopt een analyse voor deze studie.
+      st.innerHTML = '<div class="alert alert-danger py-1 small"></div>';
+      st.firstChild.textContent = data.error;
+    } else if (data.pdf_regenerated) {
       st.innerHTML = '<div class="alert alert-success py-1 small">✅ {{ t("conclusion_saved") }}</div>';
     } else {
       st.innerHTML = '<div class="alert alert-warning py-1 small">⚠️ {{ t("saved_pdf_error") }} ' + (data.error || '') + '</div>';

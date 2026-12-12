@@ -26,7 +26,7 @@ import logging
 import os
 from datetime import datetime, timezone
 
-from signal_io import source_candidates
+from job_store import resolve_edf_path  # noqa: F401 — hier vandaan geïmporteerd door app.py
 
 logger = logging.getLogger(__name__)
 
@@ -333,26 +333,6 @@ def channel_map_for(results):
     if not ch_map:
         ch_map = (pneumo.get("meta", {}) or {}).get("channels_used", {}) or {}
     return {k: v for k, v in ch_map.items() if v}
-
-
-def resolve_edf_path(job_id, upload_folder):
-    """Zoek het originele EDF-bestand van een job.
-
-    Config-JSON eerst (die draagt het pad zoals de analyse het gebruikte),
-    daarna naamgeving. `_scored.edf` is de uitvoer, niet de bron.
-    """
-    cfg = os.path.join(upload_folder, f"{job_id}_config.json")
-    if os.path.exists(cfg):
-        try:
-            with open(cfg) as f:
-                pad = (json.load(f) or {}).get("edf_path")
-            if pad and os.path.exists(pad):
-                return pad
-        except Exception:
-            pass
-    kandidaten = source_candidates(upload_folder, job_id)
-    return kandidaten[0] if kandidaten else None
-
 
 def build_review_panels(edf_path, channel_map, events, hypno=None,
                         all_events=None):

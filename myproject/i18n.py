@@ -516,6 +516,8 @@ TRANSLATIONS = {
     "rate_limited":              {"nl": "Te veel verzoeken. Wacht even en probeer opnieuw.", "fr": "Trop de requêtes. Veuillez patienter et réessayer.", "en": "Too many requests. Please wait and try again."},
     "edf_not_found":             {"nl": "Origineel EDF-bestand niet gevonden. Her-analyse niet mogelijk.", "fr": "Fichier EDF original introuvable. Réanalyse impossible.", "en": "Original EDF file not found. Re-analysis not possible."},
     "reanalyze_started":         {"nl": "Her-analyse gestart. Kies kanalen en patiëntgegevens.", "fr": "Réanalyse démarrée. Choisissez les canaux et les données patient.", "en": "Re-analysis started. Select channels and patient data."},
+    "analysis_already_running":  {"nl": "Voor deze studie loopt al een analyse. Wacht tot ze klaar is.", "fr": "Une analyse est déjà en cours pour cette étude. Attendez qu'elle soit terminée.", "en": "An analysis is already running for this study. Wait until it has finished.", "de": "Für diese Studie läuft bereits eine Analyse. Bitte warten, bis sie abgeschlossen ist."},
+    "site_role_needs_site":      {"nl": "De rol sitebeheerder vraagt een site.", "fr": "Le rôle de gestionnaire de site exige un site.", "en": "The site manager role requires a site.", "de": "Die Rolle Standortverwalter erfordert einen Standort."},
     "reanalyze":                 {"nl": "Her-analyseren", "fr": "Réanalyser", "en": "Re-analyze"},
     "edit_report":               {"nl": "Rapport bewerken", "fr": "Modifier le rapport", "en": "Edit report"},
     "back_to_results":           {"nl": "Terug naar resultaten", "fr": "Retour aux résultats", "en": "Back to results"},

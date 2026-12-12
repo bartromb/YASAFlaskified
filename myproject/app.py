@@ -14,7 +14,6 @@ Domeinen: sleepai.be / sleepai.eu
 # ── matplotlib config-map VOOR alle andere imports ──────────────
 import os
 import re
-import time
 from pathlib import Path
 
 
@@ -89,15 +88,26 @@ from flask_login import (
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from hypno_timeline import timeline_of
+from job_store import job_lock, resolve_edf_path, write_json_atomic
 
 # Pneumo-analyse (nieuw v7.1)
 from pneumo_analysis import detect_channels as pneumo_detect_channels
 from redis import Redis
+from report_logo import find_report_logo, job_id_of_logo, save_report_logo
 from result_shape import normalize_results, report_language, with_rem_latency
 from rq import Queue
 from rq.job import Job as RQJob  # `Job` is de DB-tabel; dit is de RQ-job
 from rq.job import NoSuchJobError
 from sqlalchemy import text
+from startup_checks import (
+    DEFAULT_ADMIN_PASSWORD,
+    DEFAULT_SECRET_KEY,
+    InsecureDefaults,
+    check_admin_password,
+    check_secret_key,
+    is_real_secret,
+    load_or_create_secret_key,
+)
 from version import PSGSCORING_VERSION
 from version import __version__ as APP_VERSION
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -194,9 +204,31 @@ app.config["UPLOAD_FOLDER"]    = _cfg("UPLOAD_FOLDER",    "/data/slaapkliniek/up
 app.config["PROCESSED_FOLDER"] = _cfg("PROCESSED_FOLDER", "/data/slaapkliniek/processed")
 
 # Flask core
-app.config["SECRET_KEY"]         = _cfg("SECRET_KEY", "supersecretkey")
-if app.config["SECRET_KEY"] == "supersecretkey":
-    logger.warning("⚠️  SECURITY: Using default SECRET_KEY! Set YASAFLASKIFIED_SECRET_KEY in .env")
+_ALLOW_INSECURE = os.environ.get("YASAFLASKIFIED_ALLOW_INSECURE_DEFAULTS") == "1"
+# De installatiegidsen lieten jarenlang `SECRET_KEY=...` in .env zetten, terwijl de code alleen
+# YASAFLASKIFIED_SECRET_KEY las: zo'n installatie draaide ongemerkt op de standaardsleutel.
+# De kale naam telt daarom mee als laatste bron.
+app.config["SECRET_KEY"]         = (_cfg("SECRET_KEY") or os.environ.get("SECRET_KEY")
+                                    or DEFAULT_SECRET_KEY)
+# Geen stille terugval meer op een bekende sleutel. Een installatie zonder eigen sleutel krijgt
+# er één, bewaard naast de gebruikersdatabank: weigeren te starten zou bestaande gebruikers
+# buitensluiten. Alleen als die map niet beschrijfbaar is, start de toepassing niet.
+if not is_real_secret(app.config["SECRET_KEY"]) and not _ALLOW_INSECURE:
+    _db_uri = str(_cfg("SQLALCHEMY_DATABASE_URI", "sqlite:////data/slaapkliniek/instance/users.db"))
+    _sleutelmap = (os.path.dirname(_db_uri[len("sqlite:///"):])
+                   if _db_uri.startswith("sqlite:////") else "instance")
+    try:
+        app.config["SECRET_KEY"] = load_or_create_secret_key(_sleutelmap)
+    except OSError as _e:
+        raise InsecureDefaults(
+            "SECRET_KEY ontbreekt of is de standaardwaarde, en er kon geen sleutel bewaard "
+            f"worden in {_sleutelmap} ({_e}). Zet SECRET_KEY in instance/config.json of "
+            "YASAFLASKIFIED_SECRET_KEY in de omgeving.") from _e
+    logger.warning("Geen eigen SECRET_KEY geconfigureerd: sleutel uit %s/secret_key in gebruik",
+                   _sleutelmap)
+check_secret_key(app.config["SECRET_KEY"], allow_insecure=_ALLOW_INSECURE)
+if app.config["SECRET_KEY"] == DEFAULT_SECRET_KEY:
+    logger.warning("ONVEILIG: standaard-SECRET_KEY in gebruik (YASAFLASKIFIED_ALLOW_INSECURE_DEFAULTS=1)")
 # 2 GB. Een BDF is ~1,5x zo groot als dezelfde opname in EDF (24-bit
 # tegen 16-bit), en een nacht van 11 uur met 27 kanalen komt op ~550 MB.
 # De grens van 500 MB weigerde die bestanden.
@@ -215,6 +247,8 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY   = True,
     SESSION_COOKIE_SAMESITE   = "Lax",
     SESSION_COOKIE_SECURE     = _cfg("SESSION_COOKIE_SECURE", "0") == "1",
+    # Het onthoud-cookie leeft 7 dagen; zonder Secure ging het ook over http mee.
+    REMEMBER_COOKIE_SECURE    = _cfg("SESSION_COOKIE_SECURE", "0") == "1",
     PERMANENT_SESSION_LIFETIME = timedelta(hours=int(_cfg("SESSION_LIFETIME_HOURS", 24))),
     REMEMBER_COOKIE_DURATION   = timedelta(days=7),
     REMEMBER_COOKIE_HTTPONLY   = True,
@@ -390,8 +424,8 @@ class Job(db.Model):
 
 def _register_job(job_id, user, filename="", status="submitted", site_id=_UNSET):
     """
-    Maak of werk de Job-rij bij. Idempotent: bestaat de rij al, dan worden
-    alleen lege velden aangevuld en de status bijgewerkt.
+    Maak of werk de Job-rij bij. Idempotent: bestaat de rij al mét eigenaar, dan
+    blijven eigenaar en site staan en worden alleen bestandsnaam en status bijgewerkt.
 
     Faalt nooit hard — een DB-probleem mag een upload niet blokkeren; de
     toegangscontrole valt dan terug op de JSON-fallback (JOB_ACCESS_STRICT=0).
@@ -401,13 +435,17 @@ def _register_job(job_id, user, filename="", status="submitted", site_id=_UNSET)
         if row is None:
             row = Job(job_id=job_id)
             db.session.add(row)
-        if user is not None and getattr(user, "is_authenticated", False):
-            row.owner_id       = user.id
-            row.owner_username = user.username
-            if site_id is _UNSET:
-                row.site_id = user.site_id
-        if site_id is not _UNSET:
-            row.site_id = site_id
+        # Eigenaar en site van een bestaande studie veranderen hier nooit. Tot 0.40.5 schreef
+        # elke aanroep ze over, zodat wie /analyze postte op andermans job-id eigenaar werd.
+        _heeft_eigenaar = bool(row.owner_id is not None or row.owner_username)
+        if not _heeft_eigenaar:
+            if user is not None and getattr(user, "is_authenticated", False):
+                row.owner_id       = user.id
+                row.owner_username = user.username
+                if site_id is _UNSET:
+                    row.site_id = user.site_id
+            if site_id is not _UNSET:
+                row.site_id = site_id
         if filename:
             row.filename = filename[:300]
         if status:
@@ -459,13 +497,31 @@ def validate_password_strength(password):
 _FILE_ID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
 
 
+def upload_key(owner_id, file_id, suffix):
+    """`upl:{gebruiker}:{file_id}_{suffix}` — nooit te verwarren met `{job_id}_{suffix}`."""
+    return f"upl:{owner_id if owner_id is not None else '-'}:{file_id}_{suffix}"
+
+
 class FileUploadHandler:
     """Chunked upload — volledig origineel bewaard."""
 
-    def __init__(self, upload_dir, redis_connection):
+    def __init__(self, upload_dir, redis_connection, owner_id=None):
         self.upload_dir = upload_dir
         self.redis_conn = redis_connection
+        # Uploads leven in een eigen naamruimte per gebruiker. Tot 0.40.5 deelden `file_id`
+        # (door de browser gekozen) en `job_id` de sleutel `{id}_filepath`: een upload met een
+        # zelfgekozen id werd daarmee een geldig job-id voor /analyze, en /parse_file nam het
+        # bestand van een andere gebruiker aan.
+        self.owner_id = owner_id
         os.makedirs(upload_dir, exist_ok=True)
+
+    def key(self, file_id, suffix):
+        """Redis-sleutel van een upload, gebonden aan de gebruiker."""
+        return upload_key(self.owner_id, file_id, suffix)
+
+    def _chunk_name(self, file_id, chunk_index):
+        eigen = f"u{self.owner_id}_" if self.owner_id is not None else ""
+        return f"{eigen}{file_id}_chunk_{chunk_index}"
 
     def _safe_path(self, name):
         """Los `name` op binnen upload_dir en weiger alles wat eruit ontsnapt."""
@@ -504,7 +560,7 @@ class FileUploadHandler:
         return filename
 
     def save_chunk(self, file_id, chunk_index, chunk_file):
-        chunk_path = self._safe_path(f"{file_id}_chunk_{chunk_index}")
+        chunk_path = self._safe_path(self._chunk_name(file_id, chunk_index))
         try:
             chunk_file.save(chunk_path)
             logger.info(f"Saved chunk {chunk_index} for file_id {file_id}")
@@ -515,32 +571,32 @@ class FileUploadHandler:
 
     def assemble_file(self, file_id, total_chunks, final_filename):
         _ext = signal_extension(final_filename)
-        assembled_path = self._safe_path(f"{file_id}_assembled{_ext}")
-        final_path     = self._safe_path(final_filename)
-        if os.path.exists(final_path):
-            timestamp  = int(time.time())
-            final_path = self._safe_path(
-                f"{os.path.splitext(final_filename)[0]}_{timestamp}{_ext}",
-            )
-            logger.warning(f"File exists, using new name: {final_path}")
+        # De opname krijgt op schijf een eigen willekeurige naam. Onder de oorspronkelijke naam
+        # konden twee uploads met dezelfde naam elkaar overschrijven (de uitwijknaam telde in
+        # hele seconden), waarna de studie van de ene patiënt op de signalen van de andere
+        # rekende; bovendien draagt de oorspronkelijke naam vaak een naam of dossiernummer.
+        # De oorspronkelijke naam blijft bewaard in de Job-rij, voor de weergave.
+        _stam = uuid.uuid4().hex
+        assembled_path = self._safe_path(f"{_stam}_assembled{_ext}")
+        final_path     = self._safe_path(f"{_stam}{_ext}")
         try:
             with open(assembled_path, "wb") as af:
                 for i in range(total_chunks):
-                    chunk_path = self._safe_path(f"{file_id}_chunk_{i}")
+                    chunk_path = self._safe_path(self._chunk_name(file_id, i))
                     if not os.path.exists(chunk_path):
                         raise FileNotFoundError(f"Missing chunk {i}")
                     with open(chunk_path, "rb") as cf:
                         af.write(cf.read())
                     os.remove(chunk_path)
             os.rename(assembled_path, final_path)
-            logger.info(f"File assembled successfully: {final_path}")
+            logger.info("Upload samengevoegd: %s", os.path.basename(final_path))
             return final_path
         except Exception as e:
             if os.path.exists(assembled_path):
                 os.remove(assembled_path)
             for i in range(total_chunks):
                 try:
-                    cp = self._safe_path(f"{file_id}_chunk_{i}")
+                    cp = self._safe_path(self._chunk_name(file_id, i))
                     if os.path.exists(cp):
                         os.remove(cp)
                 except Exception:
@@ -550,15 +606,16 @@ class FileUploadHandler:
 
     def update_progress(self, file_id, progress):
         try:
-            self.redis_conn.set(f"{file_id}_progress", progress, ex=3600)
+            self.redis_conn.set(self.key(file_id, "progress"), progress, ex=3600)
         except Exception as e:
             logger.warning(f"Failed to update progress: {e}")
 
-    def mark_completed(self, file_id, filepath):
+    def mark_completed(self, file_id, filepath, original_name=""):
         try:
-            self.redis_conn.set(f"{file_id}_filepath", filepath, ex=3600)
-            self.redis_conn.set(f"{file_id}_completed", 1, ex=3600)
-            self.redis_conn.set(f"{file_id}_progress", 100, ex=3600)
+            self.redis_conn.set(self.key(file_id, "filepath"), filepath, ex=3600)
+            self.redis_conn.set(self.key(file_id, "origname"), original_name or "", ex=3600)
+            self.redis_conn.set(self.key(file_id, "completed"), 1, ex=3600)
+            self.redis_conn.set(self.key(file_id, "progress"), 100, ex=3600)
         except Exception as e:
             logger.warning(f"Failed to mark completed: {e}")
 
@@ -777,7 +834,6 @@ from signal_io import (
     is_signal_file,
     read_raw_signal,
     signal_extension,
-    source_candidates,
 )
 
 
@@ -997,8 +1053,8 @@ def _access_allowed(owner_username, site_id) -> bool:
     return False
 
 
-def _check_job_access_from_disk(job_id: str) -> bool:
-    """Overgangsfallback: dezelfde regel, maar op de JSON-bestanden."""
+def _job_owner_from_disk(job_id: str):
+    """(eigenaar, site_id) uit de JSON-bestanden van een studie; (None, None) als die er niet zijn."""
     upload_folder = app.config["UPLOAD_FOLDER"]
     owner, site_id = None, None
     for suffix in ("_results.json", "_config.json"):
@@ -1015,7 +1071,12 @@ def _check_job_access_from_disk(job_id: str) -> bool:
             owner = data.get("owner_username") or None
         if site_id is None:
             site_id = data.get("site_id")
-    return _access_allowed(owner, site_id)
+    return owner, site_id
+
+
+def _check_job_access_from_disk(job_id: str) -> bool:
+    """Overgangsfallback: dezelfde regel, maar op de JSON-bestanden."""
+    return _access_allowed(*_job_owner_from_disk(job_id))
 
 
 def _check_job_access(job_id: str) -> bool:
@@ -1127,6 +1188,12 @@ def _can_modify_job(job_id: str) -> bool:
     # zichzelf als scorer zetten en daarna de studie van een ander verwijderen.
     owner   = data.get("owner_username", "")
     site_id = data.get("site_id")
+    # De Job-tabel is de bron (zoals voor de leestoegang); het JSON-bestand is de terugval
+    # voor studies van vóór de tabel. Zo geeft een results.json die een andere eigenaar noemt
+    # geen wisrecht.
+    _rij = _get_job(job_id)
+    if _rij is not None and (_rij.owner_id is not None or _rij.owner_username):
+        owner, site_id = _rij.owner_username or "", _rij.site_id
     if current_user.username and current_user.username == owner:
         return True
     if (current_user.role == "site"
@@ -1145,15 +1212,29 @@ def _delete_job_files(job_id: str) -> tuple[int, list[str]]:
     Retourneert (aantal_verwijderd, lijst_fouten).
     """
     import glob as _glob
+    # Vorm van het id hier afdwingen, niet alleen bij de aanroepers: deze functie zoekt met
+    # een jokerteken, en een leeg of kort id zou de halve uploadmap meenemen.
+    if not _JOB_ID_RE.fullmatch(job_id or ""):
+        raise ValueError(f"ongeldig job-id: {job_id!r}")
     upload_folder    = app.config["UPLOAD_FOLDER"]
     processed_folder = app.config.get("PROCESSED_FOLDER", upload_folder)
 
+    # De opname zelf heet niet naar de job en viel tot 0.40.5 buiten het zoekpatroon:
+    # "verwijderen" liet de signalen en de EDF-kop van de patiënt staan.
+    bron = _deletable_source(job_id, upload_folder)
+
     files = []
     for folder in set([upload_folder, processed_folder]):
-        files.extend(_glob.glob(os.path.join(folder, f"{_glob.escape(job_id)}*")))
-    conclusion_path = os.path.join(upload_folder, f"{job_id}_conclusion.json")
-    if os.path.exists(conclusion_path):
-        files.append(conclusion_path)
+        # `{job_id}_*`, niet `{job_id}*`: anders gaat een studie mee waarvan het id met
+        # hetzelfde begint.
+        files.extend(_glob.glob(os.path.join(folder, f"{_glob.escape(job_id)}_*")))
+    for extra in (_archive_marker_path(job_id),
+                  os.path.join(upload_folder, "logos", f"{job_id}_logo.png"),
+                  os.path.join(upload_folder, "logos", f"{job_id}_logo.jpg")):
+        if os.path.exists(extra):
+            files.append(extra)
+    if bron:
+        files.append(bron)
 
     deleted, errors_list = 0, []
     for f in set(files):
@@ -1172,12 +1253,53 @@ def _delete_job_files(job_id: str) -> tuple[int, list[str]]:
         pass
     # Redis-sleutels opschonen
     try:
-        for key_suffix in ["_filepath", "_config", "_progress", "_orig_file_id"]:
+        for key_suffix in ["_filepath", "_config", "_progress", "_orig_file_id", "_rq_id"]:
             redis_conn.delete(f"{job_id}{key_suffix}")
     except Exception:
         pass
+    # De Job-rij hoort bij de studie. Blijven de bestanden deels staan, dan blijft ook de rij:
+    # zonder rij zou niemand behalve de beheerder er nog bij kunnen om het opnieuw te proberen.
+    if not errors_list:
+        try:
+            Job.query.filter_by(job_id=job_id).delete()
+            db.session.commit()
+        except Exception as e:  # noqa: BLE001
+            db.session.rollback()
+            logger.error("Job-rij %s niet verwijderd: %s", job_id, e)
 
     return deleted, errors_list
+
+
+def _deletable_source(job_id: str, upload_folder: str) -> str | None:
+    """De opname van deze job, als ze gewist mag worden.
+
+    Alleen een bestand binnen de uploadmap, en alleen als geen andere studie ernaar verwijst
+    (twee jobs kunnen uit dezelfde upload ontstaan).
+    """
+    import glob as _glob
+    cfg_path = os.path.join(upload_folder, f"{job_id}_config.json")
+    try:
+        with open(cfg_path) as f:
+            pad = (json.load(f) or {}).get("edf_path")
+    except Exception:  # noqa: BLE001 — geen config, geen bron om te wissen
+        return None
+    if not pad:
+        return None
+    basis = os.path.realpath(upload_folder)
+    echt  = os.path.realpath(pad)
+    if not echt.startswith(basis + os.sep) or not os.path.isfile(echt):
+        return None
+    for ander in _glob.glob(os.path.join(upload_folder, "*_config.json")):
+        if os.path.abspath(ander) == os.path.abspath(cfg_path):
+            continue
+        try:
+            with open(ander) as f:
+                ander_pad = (json.load(f) or {}).get("edf_path")
+        except Exception:  # noqa: BLE001 — onleesbaar: voorzichtig zijn en de opname laten staan
+            return None
+        if ander_pad and os.path.realpath(ander_pad) == echt:
+            return None
+    return echt
 
 
 def _looks_like_werkzeug_hash(value: str) -> bool:
@@ -1350,6 +1472,9 @@ def admin_add_user():
         role = "user"
     if lang not in SUPPORTED_LANGS:
         lang = "en"
+    if role == "site" and not site_id:
+        flash(get_translation("site_role_needs_site", session.get("lang", "en")), "danger")
+        return redirect(url_for("admin_users"))
 
     if not username or not password:
         flash(get_translation("all_fields_required", session.get("lang","en")), "danger")
@@ -1371,13 +1496,28 @@ def admin_add_user():
     return redirect(url_for("admin_users"))
 
 
+def _site_manager_may_manage(user) -> bool:
+    """Mag current_user (rol admin of site) dit account beheren?
+
+    Een sitebeheerder beheert alleen gewone gebruikers van de eigen site. Tot 0.40.5 was de
+    enige toets `user.site_id != current_user.site_id`: een sitebeheerder kon zo het wachtwoord
+    van een beheerder op dezelfde site resetten, en een sitebeheerder zonder site
+    (`None == None`) dat van het hoofdaccount.
+    """
+    if current_user.role == "admin":
+        return True
+    return (current_user.role == "site"
+            and current_user.site_id is not None
+            and user.role == "user"
+            and user.site_id == current_user.site_id)
+
+
 @app.route("/admin/users/<int:user_id>/reset", methods=["POST"])
 @login_required
 @requires_role("admin", "site")
 def admin_reset_password(user_id):
     user = User.query.get_or_404(user_id)
-    # Site-managers mogen enkel hun eigen site-users resetten
-    if current_user.role == "site" and user.site_id != current_user.site_id:
+    if not _site_manager_may_manage(user):
         abort(403)
     new_pw = request.form.get("reset_password", "").strip()
     if not new_pw:
@@ -1402,7 +1542,7 @@ def admin_delete_user(user_id):
     if user.username == "admin":
         flash(get_translation("admin_cannot_delete", session.get("lang","en")), "danger")
         return redirect(url_for("admin_users"))
-    if current_user.role == "site" and user.site_id != current_user.site_id:
+    if not _site_manager_may_manage(user):
         abort(403)
     logger.info(f"Admin deleted user: {user.username}")
     db.session.delete(user)
@@ -1425,6 +1565,10 @@ def admin_set_role(user_id):
         return redirect(url_for("admin_users"))
     site_id  = request.form.get("site_id", "").strip() or None
     lang     = request.form.get("language", "en").strip()
+    # Een sitebeheerder zonder site beheert niets, en `None == None` gaf hem ooit iedereen.
+    if new_role == "site" and not site_id:
+        flash(get_translation("site_role_needs_site", session.get("lang", "en")), "danger")
+        return redirect(url_for("admin_users"))
     user.role    = new_role
     user.site_id = int(site_id) if site_id else None
     user.language= lang if lang in SUPPORTED_LANGS else "en"
@@ -1694,7 +1838,8 @@ def upload_chunks():
         if not chunk_file or chunk_file.filename == "":
             return jsonify({"success": False, "error": "Empty file"}), 400
 
-        handler = FileUploadHandler(app.config["UPLOAD_FOLDER"], redis_conn)
+        handler = FileUploadHandler(app.config["UPLOAD_FOLDER"], redis_conn,
+                                    owner_id=current_user.id)
 
         try:
             handler.validate_chunk_params(file_id, chunk_index, total_chunks, original_filename)
@@ -1717,10 +1862,9 @@ def upload_chunks():
         if chunk_index + 1 == total_chunks:
             try:
                 filepath = handler.assemble_file(file_id, total_chunks, final_filename)
-                handler.mark_completed(file_id, filepath)
+                handler.mark_completed(file_id, filepath, original_name=final_filename)
                 return jsonify({
                     "success":  True,
-                    "filepath": filepath,
                     "progress": 100,
                     "message":  "File assembled successfully",
                 })
@@ -1751,9 +1895,14 @@ def parse_file():
         if not file_id:
             return jsonify({"success": False, "error": "Missing file_id"}), 400
 
-        filepath_bytes = redis_conn.get(f"{file_id}_filepath")
+        if not _FILE_ID_RE.match(file_id):
+            return jsonify({"success": False, "error": "Invalid file_id"}), 400
+        # Alleen de eigen upload: de sleutel draagt de gebruiker.
+        filepath_bytes = redis_conn.get(upload_key(current_user.id, file_id, "filepath"))
         if not filepath_bytes:
             return jsonify({"success": False, "error": "File not found. Please upload again."}), 400
+        _orig = redis_conn.get(upload_key(current_user.id, file_id, "origname"))
+        original_name = _orig.decode("utf-8") if _orig else ""
 
         filepath = filepath_bytes.decode("utf-8")
         if not os.path.exists(filepath):
@@ -1770,8 +1919,9 @@ def parse_file():
             # Job-registry: hier al vastleggen, niet pas bij /analyze.
             # /channel-select/<job_id> komt hiertussen en heeft de rij nodig.
             _register_job(job_id, current_user,
-                          filename=os.path.basename(filepath), status="parsed")
-            logger.info(f"job_id {job_id} gekoppeld aan {filepath}")
+                          filename=original_name or os.path.basename(filepath),
+                          status="parsed")
+            logger.info("job_id %s gekoppeld aan %s", job_id, os.path.basename(filepath))
 
             return jsonify({
                 "success":  True,
@@ -1782,7 +1932,6 @@ def parse_file():
                 "ecg":      channels.get("ecg", []),
                 "others":   channels["others"],
                 "all":      channels["all"],
-                "filepath": filepath,
                 "message":  "File parsed successfully.",
             })
         except EDFProcessingError as e:
@@ -1797,105 +1946,10 @@ def parse_file():
         return jsonify({"success": False, "error": "Internal server error"}), 500
 
 
-@app.route("/upload_progress/<file_id>")
-@login_required
-def upload_progress(file_id):
-    progress = redis_conn.get(f"{file_id}_progress")
-    return jsonify({"progress": float(progress) if progress else 0})
-
-
-@app.route("/progress_status", methods=["GET"])
-@login_required
-def progress_status():
-    file_id   = request.args.get("file_id")
-    progress  = redis_conn.get(f"{file_id}_progress")
-    completed = redis_conn.get(f"{file_id}_completed")
-    if progress is None or completed is None:
-        return jsonify({"progress": 0, "completed": False}), 200
-    return jsonify({"progress": int(progress), "completed": bool(int(completed))}), 200
-
-
-# ═══════════════════════════════════════════════════════════════
-# ORIGINELE VERWERKINGSROUTES — bewaard voor achterwaartse compat.
-# ═══════════════════════════════════════════════════════════════
-
-@app.route("/process_file", methods=["POST"])
-@login_required
-def process_file():
-    """Originele enkelvoudige pipeline (hypnogram PDF/CSV/stats)."""
-    raw_selected_channels = request.form.get("selected_channels", "{}").strip()
-    filepath = request.form.get("filepath")
-    if not filepath:
-        flash(get_translation("invalid_file", session.get("lang","en")), "danger")
-        return redirect(url_for("upload_file"))
-    try:
-        selected_channels = json.loads(raw_selected_channels) if raw_selected_channels else {}
-        job = queue.enqueue(
-            "app.process_file_with_channels",
-            filepath,
-            selected_channels,
-            job_timeout=int(_cfg("JOB_TIMEOUT_SECONDS", 6000)),
-            result_ttl=3600,
-        )
-        logger.info(f"Job {job.id} enqueued for {filepath}")
-        session["processed_files"] = session.get("processed_files", []) + [
-            {"filename": os.path.basename(filepath), "job_id": job.id}
-        ]
-        flash(get_translation("processing_started", session.get("lang","en")), "success")
-        return redirect(url_for("processing"))
-    except json.JSONDecodeError as e:
-        logger.error(f"Invalid JSON for selected_channels: {e}")
-        flash(get_translation("invalid_channels", session.get("lang","en")), "danger")
-        return redirect(url_for("upload_file"))
-    except Exception as e:
-        logger.error(f"Error enqueuing file processing: {e}")
-        flash(get_translation("processing_failed", session.get("lang","en")), "danger")
-        return redirect(url_for("upload_file"))
-
-
-@app.route("/processing")
-@login_required
-def processing():
-    """Originele statuspage voor enkelvoudige jobs."""
-    processed_files = session.get("processed_files", [])
-    job_statuses    = []
-    updated_files   = []
-    all_finished    = True
-
-    for file_info in processed_files:
-        try:
-            job = RQJob.fetch(file_info["job_id"], connection=redis_conn)
-            if job.is_failed:
-                job_statuses.append({"filename": file_info["filename"], "status": "Failed"})
-            elif not job.is_finished:
-                job_statuses.append({"filename": file_info["filename"], "status": "Processing"})
-                all_finished = False
-            else:
-                job_statuses.append({"filename": file_info["filename"], "status": "Finished"})
-            updated_files.append(file_info)
-        except Exception as e:
-            logger.error(f"Error fetching job {file_info.get('job_id')}: {e}")
-            job_statuses.append({"filename": file_info.get("filename","Unknown"), "status": "Missing"})
-            all_finished = False
-            updated_files.append(file_info)
-
-    session["processed_files"] = updated_files
-    if all_finished and processed_files:
-        return redirect(url_for("results"))
-    return render_template("processing.html", job_statuses=job_statuses)
-
-
-def process_file_with_channels(filepath, selected_channels):
-    """RQ worker taak — originele pipeline."""
-    try:
-        processor = EDFProcessor(app.config["MPLCONFIGDIR"])
-        result    = processor.process_sleep_staging(
-            filepath, selected_channels, app.config["PROCESSED_FOLDER"])
-        logger.info(f"Successfully processed {filepath}")
-        return result
-    except Exception as e:
-        logger.error(f"Error processing file {filepath}: {e}", exc_info=True)
-        raise
+# De oude enkelvoudige pipeline (/process_file, /processing, process_file_with_channels) en de
+# voortgangsroutes van de upload zijn in 0.40.6 geschrapt: de interface gebruikte ze niet meer,
+# /process_file nam een vrij serverpad aan en /download/<pad> serveerde elk bestand uit de
+# processed-map aan elke ingelogde gebruiker.
 
 
 def _sas_type(ahi, central_ahi):
@@ -1970,18 +2024,18 @@ def _resolved_study_set(user):
         return {}
 
 
-@app.route("/download/<path:filename>")
-@login_required
-def download_file(filename):
-    return send_from_directory(app.config["PROCESSED_FOLDER"], filename, as_attachment=True)
-
-
 @app.route("/uploads/logos/<path:filename>")
 @login_required
 def serve_logo(filename):
-    """v0.8.11: Serveer geüploade logo's voor rapport-preview."""
-    logos_dir = os.path.join(os.path.dirname(__file__), "static", "logos")
-    return send_from_directory(logos_dir, filename)
+    """Serveer het logo van een studie voor de rapport-preview, achter de poort van die studie."""
+    job_id = job_id_of_logo(filename)
+    if job_id is None:
+        abort(404)
+    _require_job_access(job_id)
+    pad = find_report_logo(filename, upload_folder=app.config["UPLOAD_FOLDER"])
+    if pad is None:
+        abort(404)
+    return send_from_directory(os.path.dirname(pad), os.path.basename(pad))
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -2045,7 +2099,9 @@ def channel_select(job_id):
         channels     = raw.ch_names
         sfreq        = raw.info["sfreq"]
         duration_min = round(raw.times[-1] / 60, 1)
-        filename     = os.path.basename(filepath)
+        _rij_naam    = _get_job(job_id)
+        filename     = (_rij_naam.filename if _rij_naam is not None and _rij_naam.filename
+                        else os.path.basename(filepath))
 
         recording_start = None
         try:
@@ -2276,6 +2332,52 @@ def anonymize_job_edf(job_id):
 # NIEUW: UITGEBREIDE ANALYSE STARTEN
 # ═══════════════════════════════════════════════════════════════
 
+_RQ_BEZIG = ("queued", "started", "deferred", "scheduled")
+
+
+def _rq_status(rq_id: str) -> str:
+    return RQJob.fetch(rq_id, connection=redis_conn).get_status()
+
+
+def _analysis_running(job_id: str) -> bool:
+    """True als er voor deze studie een analyse in de wachtrij staat of loopt."""
+    try:
+        rq_id = redis_conn.get(f"{job_id}_rq_id")
+        if not rq_id:
+            return False
+        rq_id = rq_id.decode("utf-8") if isinstance(rq_id, bytes) else rq_id
+        return _rq_status(rq_id) in _RQ_BEZIG
+    except Exception:  # noqa: BLE001 — een verlopen of onbekende RQ-job loopt niet
+        return False
+
+
+def _job_busy(job_id: str) -> bool:
+    """True als er een analyse of een herberekening na hypnogramcorrectie loopt."""
+    if _analysis_running(job_id):
+        return True
+    try:
+        rq_id = redis_conn.get(f"{job_id}_regen_rq")
+        if not rq_id:
+            return False
+        rq_id = rq_id.decode("utf-8") if isinstance(rq_id, bytes) else rq_id
+        return _rq_status(rq_id) in _RQ_BEZIG
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _busy_response():
+    """409 voor een wijziging terwijl de worker rekent.
+
+    De worker schrijft aan het einde het hele resultaatbestand. Wat intussen wordt opgeslagen
+    (event, besluit, verslaggegevens) zou daarna stil verdwijnen; de editor wacht alleen in de
+    browser, dus de server moet het zelf weigeren.
+    """
+    return jsonify({
+        "status": "error", "success": False, "busy": True,
+        "error": get_translation("analysis_already_running", session.get("lang", "en")),
+    }), 409
+
+
 @app.route("/analyze", methods=["POST"])
 @login_required
 def start_analysis():
@@ -2286,6 +2388,13 @@ def start_analysis():
     + pneumo (AHI, SpO2, positie, PLM, snurk) + PDF + Excel + PSG-rapport.
     """
     job_id    = request.form.get("job_id")
+    # Deze route draagt geen <job_id> in de URL en viel daardoor tot 0.40.5 buiten
+    # @job_access_required: wie een job-id kende, kon er een analyse op starten en werd
+    # eigenaar. Daarom hier dezelfde poort, plus de vorm van het id: een id van één teken
+    # werd na de analyse een wisopdracht voor alles dat met dat teken begint.
+    if not _JOB_ID_RE.fullmatch(job_id or ""):
+        abort(400, description="Ongeldig job-id.")
+    _require_job_access(job_id)
     eeg_ch    = request.form.get("eeg_ch")
     eog_ch    = request.form.get("eog_ch") or None
     emg_ch    = request.form.get("emg_ch") or None
@@ -2367,6 +2476,27 @@ def start_analysis():
         flash(get_translation("file_not_available", session.get("lang","en")), "danger")
         return redirect(url_for("upload_file"))
 
+    # Een tweede indiening terwijl de eerste nog loopt zou twee workers op hetzelfde
+    # resultaatbestand laten schrijven.
+    if _job_busy(job_id):
+        flash(get_translation("analysis_already_running", session.get("lang", "en")), "warning")
+        return redirect(url_for("job_status", job_id=job_id))
+
+    # Eigenaar en site van een bestaande studie blijven wat ze waren: een collega die
+    # heranalyseert wordt geen eigenaar (en krijgt dus geen wisrecht).
+    _rij = _get_job(job_id)
+    if _rij is not None and (_rij.owner_id is not None or _rij.owner_username):
+        _eigenaar, _site = _rij.owner_username, _rij.site_id
+        _eigenaar_user = None
+    else:
+        # Een studie van vóór de Job-tabel heeft haar eigenaar alleen in de JSON-bestanden.
+        _eigenaar, _site = _job_owner_from_disk(job_id)
+        if _eigenaar:
+            _eigenaar_user = User.query.filter_by(username=_eigenaar).first()
+        else:
+            _eigenaar, _site = current_user.username, current_user.site_id
+            _eigenaar_user = current_user
+
     # Config opslaan voor de worker
     cfg = {
         "job_id":           job_id,
@@ -2379,8 +2509,8 @@ def start_analysis():
         "pneumo_channels":  pneumo_channels,   # nieuw v7.1
         "patient_info":     patient_info,       # nieuw v7.1
         # v0.8.11: multi-site toegangscontrole
-        "site_id":          current_user.site_id,
-        "owner_username":   current_user.username,
+        "site_id":          _site,
+        "owner_username":   _eigenaar,
         "language":         session.get("lang", "en"),
         # v0.8.22: scoring profiel
         "scoring_profile":  request.form.get("scoring_profile") or app.config.get("DEFAULT_SCORING_PROFILE", "aasm_v3_rec"),
@@ -2413,13 +2543,14 @@ def start_analysis():
         "arousal_lgbm":     bool(request.form.get("arousal_lgbm")),
     }
     cfg_path = os.path.join(app.config["UPLOAD_FOLDER"], f"{job_id}_config.json")
-    with open(cfg_path, "w") as f:
-        json.dump(cfg, f)
+    write_json_atomic(cfg_path, cfg)
 
-    # Job-registry bijwerken: dezelfde eigenaar/site als in de config-JSON.
-    _register_job(job_id, current_user,
-                  filename=os.path.basename(filepath), status="submitted",
-                  site_id=current_user.site_id)
+    # Job-registry bijwerken: dezelfde eigenaar/site als in de config-JSON. De bestandsnaam
+    # blijft de oorspronkelijke naam uit /parse_file; de naam op schijf is willekeurig.
+    _register_job(job_id, _eigenaar_user,
+                  filename=(_rij.filename if _rij is not None and _rij.filename
+                            else os.path.basename(filepath)),
+                  status="submitted", site_id=_site)
 
     # RQ-job starten
     try:
@@ -2866,7 +2997,7 @@ def delete_study(job_id):
     lang = session.get("lang", "en")
 
     # ── Permissiecheck (v0.12.0: gecentraliseerd in _can_modify_job) ──
-    if not _can_modify_job(job_id):
+    if not _JOB_ID_RE.fullmatch(job_id) or not _can_modify_job(job_id):
         logger.warning("Delete geweigerd: %s probeert %s te verwijderen",
                        current_user.username, job_id)
         flash(get_translation("delete_not_allowed", lang), "danger")
@@ -2991,24 +3122,7 @@ def reanalyze_study(job_id):
     upload_folder = app.config["UPLOAD_FOLDER"]
     lang = session.get("lang", "en")
 
-    # ── Zoek EDF-bestand ──
-    edf_path = None
-
-    # 1. Via config JSON (meest betrouwbaar)
-    cfg_path = os.path.join(upload_folder, f"{job_id}_config.json")
-    if os.path.exists(cfg_path):
-        try:
-            with open(cfg_path) as f:
-                cfg = json.load(f)
-            edf_path = cfg.get("edf_path")
-        except Exception:
-            pass
-
-    # 2. Fallback: standaard naamgeving
-    if not edf_path or not os.path.exists(edf_path):
-        candidates = source_candidates(upload_folder, job_id)
-        if candidates:
-            edf_path = candidates[0]
+    edf_path = resolve_edf_path(job_id, upload_folder)
 
     if not edf_path or not os.path.exists(edf_path):
         flash(get_translation("edf_not_found", lang), "danger")
@@ -3040,7 +3154,7 @@ def download_edfplus(job_id):
     _res_path = os.path.join(upload_folder, f"{job_id}_results.json")
     _verouderd = (os.path.exists(scored_path) and os.path.exists(_res_path)
                   and os.path.getmtime(scored_path) < os.path.getmtime(_res_path)
-                  and bool(source_candidates(upload_folder, job_id)))
+                  and bool(resolve_edf_path(job_id, upload_folder)))
 
     # Al beschikbaar? Direct download.
     if os.path.exists(scored_path) and not _verouderd:
@@ -3057,15 +3171,7 @@ def download_edfplus(job_id):
     try:
         from generate_edfplus import generate_edfplus
 
-        # Zoek origineel EDF
-        edf_path = None
-        cfg_path = os.path.join(upload_folder, f"{job_id}_config.json")
-        if os.path.exists(cfg_path):
-            with open(cfg_path) as f:
-                edf_path = json.load(f).get("edf_path")
-        if not edf_path or not os.path.exists(edf_path):
-            candidates = source_candidates(upload_folder, job_id)
-            edf_path = candidates[0] if candidates else None
+        edf_path = resolve_edf_path(job_id, upload_folder)
 
         if not edf_path or not os.path.exists(edf_path):
             flash(get_translation("edf_not_found", lang), "danger")
@@ -3294,28 +3400,29 @@ def api_get_conclusion(job_id):
 @csrf.exempt
 def api_save_conclusion(job_id):
     """Sla manuele conclusie op en regenereer PDF."""
+    if _job_busy(job_id):
+        return _busy_response()
     req = request.get_json(force=True)
     conclusion_text = req.get("conclusion", "").strip()
 
     # Sla conclusie op
     conclusion_path = os.path.join(app.config["UPLOAD_FOLDER"], f"{job_id}_conclusion.json")
-    with open(conclusion_path, "w") as f:
-        json.dump({
+    write_json_atomic(conclusion_path, {
             "conclusion": conclusion_text,
             "saved_by": current_user.username,
             "saved_at": datetime.utcnow().isoformat(),
-        }, f, indent=2)
+        }, indent=2)
 
     # Update results JSON met conclusie
     result_path = os.path.join(app.config["UPLOAD_FOLDER"], f"{job_id}_results.json")
-    if os.path.exists(result_path):
-        with open(result_path) as f:
-            data = json.load(f)
-        if "patient_info" not in data:
-            data["patient_info"] = {}
-        data["patient_info"]["diagnosis"] = conclusion_text
-        with open(result_path, "w") as f:
-            json.dump(data, f, indent=2, default=str)
+    with job_lock(app.config["UPLOAD_FOLDER"], job_id):
+        if os.path.exists(result_path):
+            with open(result_path) as f:
+                data = json.load(f)
+            if "patient_info" not in data:
+                data["patient_info"] = {}
+            data["patient_info"]["diagnosis"] = conclusion_text
+            write_json_atomic(result_path, data, indent=2, default=str)
 
     # Regenereer PDF
     try:
@@ -3376,6 +3483,8 @@ def api_save_report(job_id):
     regenereer PDF en EDF+.
     """
     _require_job_access(job_id)
+    if _job_busy(job_id):
+        return _busy_response()
     req = request.get_json(force=True)
     upload_folder = app.config["UPLOAD_FOLDER"]
     result_path = os.path.join(upload_folder, f"{job_id}_results.json")
@@ -3384,59 +3493,51 @@ def api_save_report(job_id):
         return jsonify({"status": "error", "error": "Results niet gevonden"}), 404
 
     try:
-        with open(result_path) as f:
-            data = json.load(f)
+        with job_lock(upload_folder, job_id):
+            with open(result_path) as f:
+                data = json.load(f)
 
-        # Update patient_info
-        new_pat = req.get("patient_info", {})
-        if "patient_info" not in data:
-            data["patient_info"] = {}
-        for key in ("patient_name", "patient_firstname", "patient_id",
-                     "dob", "sex", "bmi", "weight_kg", "height_cm",
-                     "diagnosis", "comments", "scorer", "institution",
-                     # v0.8.11: verificatie + header
-                     "verified_role", "verified_by", "verified_date",
-                     "report_header_name", "report_header_address",
-                     "report_header_phone",
-                     # v0.8.37: klinische velden
-                     "ess", "indication", "referring_physician"):
-            if key in new_pat:
-                data["patient_info"][key] = new_pat[key]
+            # Update patient_info
+            new_pat = req.get("patient_info", {})
+            if "patient_info" not in data:
+                data["patient_info"] = {}
+            for key in ("patient_name", "patient_firstname", "patient_id",
+                         "dob", "sex", "bmi", "weight_kg", "height_cm",
+                         "diagnosis", "comments", "scorer", "institution",
+                         # v0.8.11: verificatie + header
+                         "verified_role", "verified_by", "verified_date",
+                         "report_header_name", "report_header_address",
+                         "report_header_phone",
+                         # v0.8.37: klinische velden
+                         "ess", "indication", "referring_physician"):
+                if key in new_pat:
+                    data["patient_info"][key] = new_pat[key]
 
-        # v0.8.11: Logo opslaan (base64 → bestand in static/logos/)
-        logo_b64 = req.get("logo_base64")
-        logo_fname = req.get("logo_filename", "")
-        if logo_b64 and logo_fname:
-            try:
-                import base64
-                logos_dir = os.path.join(os.path.dirname(__file__), "static", "logos")
-                os.makedirs(logos_dir, exist_ok=True)
-                # Bestandsnaam veilig maken
-                safe_name = secure_filename(f"{job_id}_{logo_fname}")
-                logo_path = os.path.join(logos_dir, safe_name)
-                # Strip data URI prefix
-                if "," in logo_b64:
-                    logo_b64 = logo_b64.split(",", 1)[1]
-                with open(logo_path, "wb") as lf:
-                    lf.write(base64.b64decode(logo_b64))
-                data["patient_info"]["report_logo_path"] = safe_name
-                logger.info("Logo opgeslagen: %s", logo_path)
-            except Exception as e:
-                logger.warning("Logo opslaan mislukt: %s", e)
+            # Logo opslaan: alleen PNG of JPEG, hoogstens 1 MB, onder een vaste naam buiten
+            # /static (zie report_logo.py). De naam die de browser meestuurt wordt niet gebruikt.
+            logo_b64 = req.get("logo_base64")
+            if logo_b64:
+                try:
+                    import base64
+                    if "," in logo_b64:
+                        logo_b64 = logo_b64.split(",", 1)[1]
+                    data["patient_info"]["report_logo_path"] = save_report_logo(
+                        job_id, base64.b64decode(logo_b64), app.config["UPLOAD_FOLDER"])
+                    logger.info("Logo opgeslagen voor %s", job_id)
+                except Exception as e:
+                    logger.warning("Logo opslaan mislukt: %s", e)
 
-        # Sla ook conclusie apart op (backward compatible)
-        conclusion_text = new_pat.get("diagnosis", "").strip()
-        conclusion_path = os.path.join(upload_folder, f"{job_id}_conclusion.json")
-        with open(conclusion_path, "w") as f:
-            json.dump({
-                "conclusion": conclusion_text,
-                "saved_by": current_user.username,
-                "saved_at": datetime.utcnow().isoformat(),
-            }, f, indent=2)
+            # Sla ook conclusie apart op (backward compatible)
+            conclusion_text = new_pat.get("diagnosis", "").strip()
+            conclusion_path = os.path.join(upload_folder, f"{job_id}_conclusion.json")
+            write_json_atomic(conclusion_path, {
+                    "conclusion": conclusion_text,
+                    "saved_by": current_user.username,
+                    "saved_at": datetime.utcnow().isoformat(),
+                }, indent=2)
 
-        # Sla results JSON op
-        with open(result_path, "w") as f:
-            json.dump(data, f, indent=2, default=str)
+            # Sla results JSON op
+            write_json_atomic(result_path, data, indent=2, default=str)
 
         logger.info("Rapport bijgewerkt: %s door %s", job_id, current_user.username)
 
@@ -3454,12 +3555,12 @@ def api_save_report(job_id):
         edfplus_ok = False
         try:
             from generate_edfplus import generate_edfplus
-            edf_path = data.get("meta", {}).get("edf_path")
-            # Zoek het originele opnamebestand (.edf of .bdf)
-            candidates = source_candidates(upload_folder, job_id)
-            if candidates:
+            # Het bronbestand heet niet naar de job: tot 0.40.5 zocht dit op `{job_id}*.edf`,
+            # vond niets, en bleef de EDF+ na elke wijziging de oude.
+            edf_path = resolve_edf_path(job_id, upload_folder)
+            if edf_path:
                 scored_path = os.path.join(upload_folder, f"{job_id}_scored.edf")
-                generate_edfplus(candidates[0], data, scored_path)
+                generate_edfplus(edf_path, data, scored_path)
                 edfplus_ok = True
         except Exception as e:
             logger.warning("EDF+ regeneratie overgeslagen: %s", e)
@@ -3754,8 +3855,7 @@ def _dash_samenvatting(job_id: str, jf: str) -> dict | None:
         return None
     try:
         tmp = f"{cache}.{os.getpid()}.tmp"
-        with open(tmp, "w") as f:
-            json.dump(c, f)
+        write_json_atomic(tmp, c)
         os.replace(tmp, cache)
     except OSError as e:
         logger.warning(f"Dashboard-cache niet geschreven ({cache}): {e}")
@@ -3919,6 +4019,8 @@ def score_v12(job_id):
 @csrf.exempt
 def api_save_scoring(job_id):
     """Sla manuele hypnogram-correcties op en start herberekening."""
+    if _job_busy(job_id):
+        return _busy_response()
     try:
         payload     = request.get_json(force=True)
         hypnogram   = payload.get("hypnogram", [])
@@ -3931,14 +4033,13 @@ def api_save_scoring(job_id):
             if s not in valid:
                 return jsonify({"success": False, "error": f"Ongeldig stadium: {s}"}), 400
         corr_path = os.path.join(app.config["UPLOAD_FOLDER"], f"{job_id}_corrections.json")
-        with open(corr_path, "w") as f:
-            json.dump({
+        write_json_atomic(corr_path, {
                 "hypnogram":   hypnogram,
                 "corrections": corrections,
                 "n_changes":   n_changes,
                 "scorer":      current_user.username,
                 "saved_at":    datetime.utcnow().isoformat(),
-            }, f, indent=2)
+            }, indent=2)
         try:
             rq_job = queue.enqueue("tasks.regenerate_with_corrections",
                 args=(job_id,),
@@ -4077,6 +4178,8 @@ def api_edf_events_all(job_id):
 @csrf.exempt
 def api_edf_events_toggle(job_id):
     _require_job_access(job_id)
+    if _job_busy(job_id):
+        return _busy_response()
     try:
         from event_api import EVENT_TYPES as EV_TYPES
         from event_api import toggle_event_at
@@ -4232,8 +4335,22 @@ def initialize_database():
                     pass
 
         # ── Admin-gebruiker aanmaken / herstellen ─────────────────
-        admin_plain = _cfg("ADMIN_PASSWORD", "admin")
+        admin_plain = _cfg("ADMIN_PASSWORD", DEFAULT_ADMIN_PASSWORD)
         admin = User.query.filter_by(username="admin").first()
+        # Alleen wanneer er een wachtwoord gezet moet worden, is een echt wachtwoord nodig:
+        # een bestaande beheerder met een geldige hash start zonder ADMIN_PASSWORD.
+        _admin_herstel_ok = True
+        if not admin:
+            check_admin_password(admin_plain, allow_insecure=_ALLOW_INSECURE)
+        elif not admin.password or not _looks_like_werkzeug_hash(admin.password):
+            # Een bestaande installatie blijft starten: de andere gebruikers mogen niet
+            # buitengesloten raken omdat het beheerdersaccount stuk is. Het krijgt alleen geen
+            # standaardwachtwoord meer.
+            try:
+                check_admin_password(admin_plain, allow_insecure=_ALLOW_INSECURE)
+            except InsecureDefaults as _e:
+                _admin_herstel_ok = False
+                logger.error("Beheerder niet hersteld: %s", _e)
         if not admin:
             admin = User(
                 username="admin",
@@ -4246,7 +4363,8 @@ def initialize_database():
             db.session.commit()
         else:
             changed = False
-            if not admin.password or not _looks_like_werkzeug_hash(admin.password):
+            if _admin_herstel_ok and (
+                    not admin.password or not _looks_like_werkzeug_hash(admin.password)):
                 admin.password = generate_password_hash(
                     admin_plain, method="pbkdf2:sha256", salt_length=16)
                 changed = True
