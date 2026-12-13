@@ -1,6 +1,6 @@
-# Nog niet uitgebracht — codelezing 11-12-2026, blok 5 (onderhoud)
+# v0.40.8 — 2026-12-13 — onderhoud (codelezing 11-12, blok 5)
 
-**Geen wijziging aan psgscoring; de scoring is ongewijzigd. Geen versieverhoging.**
+**Geen wijziging aan psgscoring (pin 0.40.1); de scoring is ongewijzigd.**
 
 - **Dode code weg (ruim 2200 regels).** `generate_psg_report.py`, `conclusions.py`, `worker.py`,
   `gunicorn_config.py`; in `generate_pdf_report.py` de nooit getoonde profieltabel, de
