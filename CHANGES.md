@@ -39,6 +39,16 @@
   split-night in vier talen en zonder AHI; FHIR zonder AHI voor elk studietype; Duits is geen
   Engels voor sleutels met een lezer; geen onbestaande sleutel in een sjabloon.
 
+## Nazorg na de push (13-12-2026) — CI was rood op twee punten
+
+- **Importblok in `tasks.py`**: na het verwijderen van dode code bleef een lege regel staan die
+  ruff (I001) afkeurt. Alleen opmaak.
+- **Rookproef van de Docker-image**: sinds 0.40.6 weigert een verse installatie te starten zonder
+  beheerderswachtwoord. De rookproef startte de image zonder en viel daarop. Ze geeft nu een per
+  run willekeurig `YASAFLASKIFIED_ADMIN_PASSWORD` mee en loopt zo het echte pad van een eerste
+  start. Het gedrag van de toepassing is ongewijzigd; een bestaande installatie met een beheerder
+  start zoals voorheen zonder die instelling.
+
 # v0.40.7 — 2026-12-12 — fouten op het verslag (codelezing 11-12, blok 2)
 
 **Geen wijziging aan psgscoring; de scoring is ongewijzigd.** Alleen wat verslag, Excel, FHIR en

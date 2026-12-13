@@ -74,5 +74,10 @@ jobs:
       - name: Build image (smoke test only — no push)
         run: docker build -t yasaflaskified:ci .
       - name: Smoke-test image
+        # Sinds 0.40.6 weigert een verse installatie te starten zonder
+        # beheerderswachtwoord (geen beheerder "admin"/"admin" meer). De
+        # rookproef geeft er dus een mee, per run willekeurig, en loopt zo het
+        # echte pad van een eerste start: sleutel aanmaken, database, beheerder.
         run: |
-          docker run --rm yasaflaskified:ci python -c "import sys; print(sys.version)"
+          docker run --rm -e YASAFLASKIFIED_ADMIN_PASSWORD="$(openssl rand -hex 16)" \
+            yasaflaskified:ci python -c "import sys; print(sys.version)"

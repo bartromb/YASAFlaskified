@@ -26,7 +26,6 @@ from datetime import datetime
 import mne
 import numpy as np
 import pandas as pd
-
 from generate_edfplus import generate_edfplus
 from generate_excel_report import generate_excel_report
 from generate_pdf_report import generate_pdf_report
