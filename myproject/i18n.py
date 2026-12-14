@@ -2572,7 +2572,12 @@ _V0102_FRONT = {
     "fp_a_c2_title": {"nl": "Async verwerking", "fr": "Traitement asynchrone", "en": "Async Processing", "de": "Asynchrone Verarbeitung"},
     "fp_a_c2_body":  {"nl": "Aangedreven door Redis Queue (RQ) en achtergrondworkers; zware analyses lopen zonder de UI te blokkeren. Real-time jobstatus houdt u op de hoogte.", "fr": "Propulsé par Redis Queue (RQ) et des workers d'arrière-plan, les analyses lourdes s'exécutent sans bloquer l'UI. Le statut des tâches en temps réel vous tient informé.", "en": "Powered by Redis Queue (RQ) and background workers, heavy analyses run without blocking the UI. Real-time job status keeps you informed throughout.", "de": "Angetrieben durch Redis Queue (RQ) und Hintergrund-Worker laufen aufwändige Analysen, ohne die UI zu blockieren. Echtzeit-Job-Status hält Sie informiert."},
     "fp_a_c3_title": {"nl": "Rijke rapporten", "fr": "Rapports détaillés", "en": "Rich Reports", "de": "Aussagekräftige Berichte"},
-    "fp_a_c3_body":  {"nl": "Hypnogrammen, slaapstatistiektabellen, spindle-kaarten, slow-wave-detecties en bandpower-grafieken — alles server-side gerenderd met Matplotlib en downloadbaar als PNG/CSV.", "fr": "Hypnogrammes, tableaux de statistiques du sommeil, cartes de spindles, détections d'ondes lentes et graphiques bandpower — tout rendu côté serveur avec Matplotlib et téléchargeable en PNG/CSV.", "en": "Hypnograms, sleep statistics tables, spindle maps, slow-wave detections, and bandpower charts — all rendered server-side with Matplotlib and downloadable as PNG/CSV.", "de": "Hypnogramme, Schlafstatistik-Tabellen, Spindelkarten, Slow-Wave-Erkennungen und Bandpower-Diagramme — alle serverseitig mit Matplotlib gerendert und als PNG/CSV herunterladbar."},
+    "fp_a_c3_body": {
+    "nl": "Hypnogram, slaapstatistieken, respiratoire events, spindels, trage golven en bandvermogen in één verslag: PDF en Excel, in vier talen.",
+    "fr": "Hypnogramme, statistiques du sommeil, événements respiratoires, fuseaux, ondes lentes et puissance spectrale dans un seul rapport : PDF et Excel, en quatre langues.",
+    "en": "Hypnogram, sleep statistics, respiratory events, spindles, slow waves and band power in one report: PDF and Excel, in four languages.",
+    "de": "Hypnogramm, Schlafstatistik, respiratorische Ereignisse, Spindeln, langsame Wellen und Bandleistung in einem Bericht: PDF und Excel, in vier Sprachen.",
+},
     "fp_a_c4_title": {"nl": "Veilig & gehardd", "fr": "Sécurisé & durci", "en": "Secure & Hardened", "de": "Sicher & gehärtet"},
     "fp_a_c4_body":  {"nl": "CSRF-bescherming, rate limiting, sterk sessiebeheer, UFW-firewall en Fail2ban — gebouwd voor klinische omgevingen waar gegevensbeveiliging niet onderhandelbaar is.", "fr": "Protection CSRF, limitation de débit, gestion robuste des sessions, pare-feu UFW et Fail2ban — conçu pour les environnements cliniques où la sécurité des données est non négociable.", "en": "CSRF protection, rate limiting, strong session management, UFW firewall, and Fail2ban — built for clinical environments where data security is non-negotiable.", "de": "CSRF-Schutz, Rate Limiting, starkes Sitzungsmanagement, UFW-Firewall und Fail2ban — entwickelt für klinische Umgebungen, in denen Datensicherheit nicht verhandelbar ist."},
     "fp_a_c5_title": {"nl": "Docker-deployment", "fr": "Déploiement Docker", "en": "Docker Deployment", "de": "Docker-Bereitstellung"},
@@ -2590,7 +2595,12 @@ _V0102_FRONT = {
     "fp_w_s3_title": {"nl": "Analyseren", "fr": "Analyser", "en": "Analyse", "de": "Analysieren"},
     "fp_w_s3_body":  {"nl": "Het gradient-boosting-model van YASA stadieert elke epoch. Spindle-, slow-wave- en bandpower-detectoren lopen op de achtergrond.", "fr": "Le modèle gradient-boosting de YASA stadifie chaque époque. Les détecteurs de spindles, d'ondes lentes et de bandpower s'exécutent en arrière-plan.", "en": "YASA's gradient-boosting model stages every epoch. Spindle, slow-wave, and bandpower detectors run in the background.", "de": "Das Gradient-Boosting-Modell von YASA klassifiziert jede Epoche. Spindel-, Slow-Wave- und Bandpower-Detektoren laufen im Hintergrund."},
     "fp_w_s4_title": {"nl": "Rapport downloaden", "fr": "Télécharger le rapport", "en": "Download Report", "de": "Bericht herunterladen"},
-    "fp_w_s4_body":  {"nl": "Ontvang uw hypnogram, statistiektabel en event-kaarten. Exporteer naar PNG en CSV voor verdere analyse of klinische dossiers.", "fr": "Recevez votre hypnogramme, votre tableau de statistiques et vos cartes d'événements. Exportez en PNG et CSV pour analyse ou dossiers cliniques.", "en": "Receive your hypnogram, statistics table, and event maps. Export to PNG and CSV for further analysis or clinical records.", "de": "Erhalten Sie Hypnogramm, Statistiktabelle und Ereigniskarten. Export als PNG und CSV für weitere Analysen oder klinische Akten."},
+    "fp_w_s4_body": {
+    "nl": "Ontvang het verslag als PDF en Excel. Exporteer de gescoorde events als EDF+ of als FHIR-rapport voor het dossier.",
+    "fr": "Recevez le rapport en PDF et Excel. Exportez les événements scorés en EDF+ ou en rapport FHIR pour le dossier.",
+    "en": "Receive the report as PDF and Excel. Export the scored events as EDF+ or as a FHIR report for the record.",
+    "de": "Erhalten Sie den Bericht als PDF und Excel. Exportieren Sie die ausgewerteten Ereignisse als EDF+ oder als FHIR-Bericht für die Akte.",
+},
 
     # Stack
     "fp_s_tag":   {"nl": "// Techstack", "fr": "// Pile technologique", "en": "// Technology stack", "de": "// Technologie-Stack"},
@@ -3389,12 +3399,18 @@ _V0110_FRONT_LIGHT = {
                       "fr": "Score de confiance par époque du modèle YASA ; les époques sous 70 % sont marquées pour revue manuelle.",
                       "en": "Per-epoch confidence score from the YASA model; epochs below 70% are flagged for manual review.",
                       "de": "Konfidenz-Score pro Epoche aus dem YASA-Modell; Epochen unter 70 % werden zur manuellen Überprüfung markiert."},
-    "fp_a_c9_title": {"nl": "OAHI-onzekerheidsmarge",             "fr": "Marge d'incertitude OAHI",
-                      "en": "OAHI uncertainty range",             "de": "OAHI-Unsicherheitsspanne"},
-    "fp_a_c9_body":  {"nl": "3-punt sweep (soepel / primair / strikt) toont hoe stabiel de OSAS-diagnose is bij verschillende scoringscriteria.",
-                      "fr": "Sweep à 3 points (souple / primaire / strict) montre la stabilité du diagnostic de SAOS selon les critères de scoring.",
-                      "en": "3-point sweep (lenient / primary / strict) shows how stable the OSAS diagnosis is across scoring strictness.",
-                      "de": "3-Punkt-Sweep (locker / primär / streng) zeigt, wie stabil die OSAS-Diagnose über verschiedene Scoring-Schwellen ist."},
+    "fp_a_c9_title": {
+    "nl": "Twee AHI's naast elkaar",
+    "fr": "Deux IAH côte à côte",
+    "en": "Two AHIs side by side",
+    "de": "Zwei AHI nebeneinander",
+},
+    "fp_a_c9_body": {
+    "nl": "Regel 1A en regel 1B/CMS worden allebei gerapporteerd, zodat zichtbaar is wanneer de ernstklasse van de gekozen regel afhangt.",
+    "fr": "Les règles 1A et 1B/CMS sont toutes deux rapportées, de sorte que l'on voit quand la classe de sévérité dépend de la règle choisie.",
+    "en": "Rule 1A and rule 1B/CMS are both reported, so it is visible when the severity class depends on the rule chosen.",
+    "de": "Regel 1A und Regel 1B/CMS werden beide berichtet, sodass sichtbar ist, wann der Schweregrad von der gewählten Regel abhängt.",
+},
 
     # Demo CTA
     "fp_demo_email":   {"nl": "bart.rombaut@gmail.com",  "fr": "bart.rombaut@gmail.com",
@@ -3455,10 +3471,12 @@ _V0112_FRONT_FRESH = {
 
     "fp_road_1_t":   {"nl": "Klinische validatiestudie",  "fr": "Étude de validation clinique",
                       "en": "Clinical validation study",  "de": "Klinische Validierungsstudie"},
-    "fp_road_1_b":   {"nl": "Monocentrische validatiestudie (n ≥ 50, ethisch protocol v7.0) — vergelijkt automatische scoring met manuele scoring door een geregistreerd polysomnograaf.",
-                      "fr": "Étude de validation monocentrique (n ≥ 50, protocole éthique v7.0) — compare le scoring automatique au scoring manuel par un polysomnographe agréé.",
-                      "en": "Single-centre validation study (n ≥ 50, ethics protocol v7.0) — compares automated scoring to manual scoring by a registered polysomnographer.",
-                      "de": "Monozentrische Validierungsstudie (n ≥ 50, Ethikprotokoll v7.0) — vergleicht automatisches Scoring mit manuellem Scoring durch eine registrierte Polysomnographin."},
+    "fp_road_1_b": {
+    "nl": "Monocentrische validatiestudie (n ≥ 50), in juli 2026 goedgekeurd door het ethisch comité: vergelijkt de automatische scoring met de manuele scoring van het slaaplabo.",
+    "fr": "Étude de validation monocentrique (n ≥ 50), approuvée par le comité d'éthique en juillet 2026 : compare le scorage automatique au scorage manuel du laboratoire du sommeil.",
+    "en": "Single-centre validation study (n ≥ 50), approved by the ethics committee in July 2026: compares automatic scoring with the manual scoring of the sleep laboratory.",
+    "de": "Monozentrische Validierungsstudie (n ≥ 50), im Juli 2026 von der Ethikkommission genehmigt: vergleicht die automatische Auswertung mit der manuellen Auswertung des Schlaflabors.",
+},
 
     "fp_road_2_t":   {"nl": "Peer-reviewed publicatie",   "fr": "Publication évaluée par les pairs",
                       "en": "Peer-reviewed publication",  "de": "Peer-reviewte Publikation"},
@@ -3733,23 +3751,17 @@ _FRONTPAGE_INVITE_V0210 = {
               "AHI. Ein Mittelwert verbirgt genau die Streuung, auf die es ankommt."},
 
     "fp_inv_c4_t": {
-        "nl": "De AHI is een schatting met een interval.",
-        "fr": "L'IAH est une estimation assortie d'un intervalle.",
-        "en": "The AHI is an estimate with an interval.",
-        "de": "Der AHI ist eine Schätzung mit einem Intervall."},
+    "nl": "De AHI hangt af van de regel.",
+    "fr": "L'IAH dépend de la règle.",
+    "en": "The AHI depends on the rule.",
+    "de": "Der AHI hängt von der Regel ab.",
+},
     "fp_inv_c4_b": {
-        "nl": "Elke studie wordt op drie strengheidsniveaus gescoord en krijgt een robuustheidsgraad A, "
-              "B of C. Een C betekent dat de AHI sterk afhangt van waar de grens wordt gelegd. Dat is "
-              "informatie over de opname, geen defect in de software.",
-        "fr": "Chaque étude est cotée à trois niveaux de sévérité et reçoit une note de robustesse A, B "
-              "ou C. Un C signifie que l'IAH dépend fortement de l'endroit où le seuil est placé. C'est "
-              "une information sur l'enregistrement, pas un défaut du logiciel.",
-        "en": "Every study is scored at three stringency levels and receives a robustness grade of A, B "
-              "or C. A C means the AHI depends heavily on where the threshold is drawn. That is "
-              "information about the recording, not a defect in the software.",
-        "de": "Jede Studie wird auf drei Strenge-Stufen ausgewertet und erhält eine Robustheitsnote A, B "
-              "oder C. Ein C bedeutet, dass der AHI stark davon abhängt, wo die Grenze gezogen wird. "
-              "Das ist eine Information über die Aufzeichnung, kein Softwarefehler."},
+    "nl": "Elke studie krijgt de AHI volgens regel 1A en volgens regel 1B. Liggen die ver uiteen, dan hangt de ernstklasse af van waar de grens wordt gelegd. Dat is informatie over de opname, geen defect in de software.",
+    "fr": "Chaque étude reçoit l'IAH selon la règle 1A et selon la règle 1B. S'ils sont très éloignés, la classe de sévérité dépend de l'endroit où le seuil est placé. C'est une information sur l'enregistrement, pas un défaut du logiciel.",
+    "en": "Every study gets the AHI under rule 1A and under rule 1B. If they are far apart, the severity class depends on where the threshold is drawn. That is information about the recording, not a defect in the software.",
+    "de": "Jede Studie erhält den AHI nach Regel 1A und nach Regel 1B. Liegen sie weit auseinander, hängt der Schweregrad davon ab, wo die Grenze gezogen wird. Das ist eine Information über die Aufzeichnung, kein Fehler der Software.",
+},
 
     "fp_inv_c5_t": {
         "nl": "Persoonsgegevens blijven uw verantwoordelijkheid.",
@@ -4468,66 +4480,53 @@ TRANSLATIONS["prov_arousal_detector_fallback"] = {
 # Zes tegels op de stand van najaar 2026; zelfde toon als de rest van de
 # pagina: klinisch, met de grenzen erbij, geen reclame.
 _FP_NEW_V0386 = {
-    "fp_new_title": {"nl": "Wat is nieuw (najaar 2026)",
-                     "fr": "Nouveautés (automne 2026)",
-                     "en": "What's new (autumn 2026)",
-                     "de": "Was ist neu (Herbst 2026)"},
+    "fp_new_title": {
+    "nl": "Wat is nieuw (winter 2026)",
+    "fr": "Nouveautés (hiver 2026)",
+    "en": "What's new (winter 2026)",
+    "de": "Was ist neu (Winter 2026)",
+},
     "fp_new_lead": {
         "nl": "De recentste klinische uitbreidingen — elk met de meting erachter:",
         "fr": "Les extensions cliniques les plus récentes — chacune avec sa mesure :",
         "en": "The most recent clinical additions — each with its measurement behind it:",
         "de": "Die neuesten klinischen Erweiterungen — jede mit der Messung dahinter:"},
-    "fp_new_1_t": {"nl": "Autonome arousal-herordening (Pleth/hartslag)",
-                   "fr": "Réordonnancement autonome des éveils (Pleth/FC)",
-                   "en": "Autonomic arousal re-ranking (Pleth/heart rate)",
-                   "de": "Autonome Arousal-Umordnung (Pleth/Herzfrequenz)"},
+    "fp_new_1_t": {
+    "nl": "Arousals door een neuraal netwerk",
+    "fr": "Micro-éveils par un réseau de neurones",
+    "en": "Arousals by a neural network",
+    "de": "Arousals durch ein neuronales Netz",
+},
     "fp_new_1_b": {
-        "nl": ("Op montages met vingerplethysmogram en hartslag worden arousal-kandidaten "
-               "herordend met een bevroren model op polsgolf- en hartslagkenmerken — vooraf "
-               "geregistreerd gerepliceerd op 40 onafhankelijke nachten; de AHI verandert nooit."),
-        "fr": ("Sur les montages avec pléthysmogramme digital et fréquence cardiaque, les "
-               "candidats d'éveil sont réordonnés par un modèle figé sur l'onde de pouls et la "
-               "FC — réplication pré-enregistrée sur 40 nuits indépendantes ; l'IAH ne change jamais."),
-        "en": ("On montages with a finger plethysmogram and heart rate, arousal candidates are "
-               "re-ranked by a frozen model over pulse-wave and heart-rate features — "
-               "pre-registered replication on 40 independent nights; the AHI never changes."),
-        "de": ("Auf Montagen mit Fingerplethysmogramm und Herzfrequenz werden Arousal-Kandidaten "
-               "durch ein eingefrorenes Modell über Pulswellen- und HF-Merkmale umgeordnet — "
-               "vorregistriert repliziert an 40 unabhängigen Nächten; der AHI ändert sich nie.")},
-    "fp_new_2_t": {"nl": "Gemeten in de eenheid van FDA-gecleardee systemen",
-                   "fr": "Mesuré dans l'unité des systèmes homologués FDA",
-                   "en": "Measured in the currency of FDA-cleared systems",
-                   "de": "Gemessen in der Einheit FDA-zugelassener Systeme"},
+    "nl": "Een eigen U-Net op EEG, EOG en kin-EMG vervangt de vorige detector. Vooraf geregistreerd getoetst op 150 nooit geziene SHHS-nachten: F1 0,68 tegenover 0,54, op de hoogte van de overeenstemming tussen twee menselijke scoorders.",
+    "fr": "Un U-Net propre sur l'EEG, l'EOG et l'EMG mentonnier remplace le détecteur précédent. Testé avec préenregistrement sur 150 nuits SHHS jamais vues : F1 0,68 contre 0,54, au niveau de l'accord entre deux scoreurs humains.",
+    "en": "Our own U-Net on EEG, EOG and chin EMG replaces the previous detector. Tested with pre-registration on 150 never-seen SHHS nights: F1 0.68 against 0.54, at the level of agreement between two human scorers.",
+    "de": "Ein eigenes U-Net auf EEG, EOG und Kinn-EMG ersetzt den bisherigen Detektor. Präregistriert geprüft an 150 nie gesehenen SHHS-Nächten: F1 0,68 gegenüber 0,54, auf dem Niveau der Übereinstimmung zweier menschlicher Auswerter.",
+},
+    "fp_new_2_t": {
+    "nl": "Maten voorbij de AHI",
+    "fr": "Des mesures au-delà de l'IAH",
+    "en": "Measures beyond the AHI",
+    "de": "Maße jenseits des AHI",
+},
     "fp_new_2_b": {
-        "nl": ("Respiratoire events uitgedrukt zoals de 510(k)-validaties: overeenstemming tegen een "
-               "2-van-3-scoorderconsensus, hier over álle 220 drietallen van twaalf scoorders — op of "
-               "boven de gepubliceerde cijfers, mét de populatiekanttekeningen erbij."),
-        "fr": ("Événements respiratoires exprimés comme dans les validations 510(k) : accord contre un "
-               "consensus 2-sur-3, ici sur les 220 trios de douze cotateurs — au niveau ou au-dessus "
-               "des chiffres publiés, avec les réserves de population."),
-        "en": ("Respiratory events expressed the way 510(k) validations report them: agreement against "
-               "a 2-of-3 scorer consensus, here across all 220 trios of twelve scorers — at or above "
-               "the published figures, population caveats stated."),
-        "de": ("Respiratorische Ereignisse ausgedrückt wie in 510(k)-Validierungen: Übereinstimmung "
-               "gegen einen 2-von-3-Konsens, hier über alle 220 Dreiergruppen von zwölf Scorern — auf "
-               "oder über den publizierten Zahlen, mit den Populationsvorbehalten.")},
-    "fp_new_3_t": {"nl": "Het rapport zegt hoe zeker het is",
-                   "fr": "Le rapport dit à quel point il est sûr",
-                   "en": "The report tells you how certain it is",
-                   "de": "Der Bericht sagt, wie sicher er ist"},
+    "nl": "Hypoxic burden volgens de gepubliceerde definitie, hartslagrespons, arousal burden en aanwijzingen voor het endotype staan in het verslag. Is het SpO₂-signaal te vaak onbruikbaar, dan krijgt de hypoxic burden geen getal.",
+    "fr": "Charge hypoxique selon la définition publiée, réponse de la fréquence cardiaque, charge de micro-éveils et indices d'endotype figurent dans le rapport. Si le signal de SpO₂ est trop souvent inutilisable, la charge hypoxique ne reçoit pas de valeur.",
+    "en": "Hypoxic burden by the published definition, heart-rate response, arousal burden and endotype pointers are in the report. If the SpO₂ signal is unusable too often, the hypoxic burden gets no number.",
+    "de": "Hypoxic Burden nach der veröffentlichten Definition, Herzfrequenzantwort, Arousal Burden und Hinweise auf den Endotyp stehen im Bericht. Ist das SpO₂-Signal zu oft unbrauchbar, erhält die Hypoxic Burden keinen Wert.",
+},
+    "fp_new_3_t": {
+    "nl": "Polygrafie zonder EEG",
+    "fr": "Polygraphie sans EEG",
+    "en": "Polygraphy without EEG",
+    "de": "Polygraphie ohne EEG",
+},
     "fp_new_3_b": {
-        "nl": ("Naast de eventtabel staat de verwachte overeenstemming tussen twee ménselijke scoorders "
-               "bij deze ziektelast — een eigenschap van de opname, niet van de software. Centrale "
-               "apneus dragen een expliciet advies tot handmatige bevestiging."),
-        "fr": ("À côté du tableau des événements figure l'accord attendu entre deux cotateurs humains "
-               "pour cette charge de maladie — une propriété de l'enregistrement, pas du logiciel. Les "
-               "apnées centrales portent un avis explicite de confirmation manuelle."),
-        "en": ("Next to the event table sits the expected agreement between two human scorers at this "
-               "disease burden — a property of the recording, not the software. Central apneas carry "
-               "an explicit manual-confirmation advisory."),
-        "de": ("Neben der Ereignistabelle steht die erwartete Übereinstimmung zweier menschlicher "
-               "Scorer bei dieser Krankheitslast — eine Eigenschaft der Aufzeichnung, nicht der "
-               "Software. Zentrale Apnoen tragen einen expliziten Hinweis zur manuellen Bestätigung.")},
+    "nl": "Thuisregistraties krijgen een REI over de tijd met geldig signaal. Zonder die poort begon 56 % van de events in waak, meestal op een losgekomen sensor (gemeten op 150 nachten waarvan het EEG was weggelaten).",
+    "fr": "Les enregistrements à domicile reçoivent un REI sur le temps de signal valide. Sans ce filtre, 56 % des événements commençaient en veille, le plus souvent sur un capteur détaché (mesuré sur 150 nuits dont l'EEG avait été retiré).",
+    "en": "Home recordings get an REI over the time with a valid signal. Without that gate 56 % of the events started in wake, mostly on a detached sensor (measured on 150 nights with the EEG removed).",
+    "de": "Heimaufzeichnungen erhalten einen REI über die Zeit mit gültigem Signal. Ohne diese Sperre begannen 56 % der Ereignisse im Wachzustand, meist an einem gelösten Sensor (gemessen an 150 Nächten, aus denen das EEG entfernt wurde).",
+},
     "fp_new_4_t": {"nl": "Split-night in twee helften",
                    "fr": "Nuit divisée en deux moitiés",
                    "en": "Split-nights in halves",
@@ -4545,40 +4544,30 @@ _FP_NEW_V0386 = {
         "de": ("Der Übergang zur Titration wird selbst erkannt; Diagnose und Therapie erhalten eigene "
                "Indizes. Schweregrad, Phänotypen und Stadien-AHI werden nie über zwei unvergleichbare "
                "Nachthälften ausgesagt.")},
-    "fp_new_5_t": {"nl": "Volledige herkomst van elk getal",
-                   "fr": "Provenance complète de chaque chiffre",
-                   "en": "Full provenance of every number",
-                   "de": "Vollständige Herkunft jeder Zahl"},
+    "fp_new_5_t": {
+    "nl": "Uw correctie herrekent alles",
+    "fr": "Votre correction recalcule tout",
+    "en": "Your correction recomputes everything",
+    "de": "Ihre Korrektur berechnet alles neu",
+},
     "fp_new_5_b": {
-        "nl": ("Welk kanaal elke analyse voedde, welke sensor is afgekeurd en waarom, of de autonome "
-               "herordening draaide (en zo nee: de reden) — de kanaalkeuze bepaalt het resultaat en "
-               "staat daarom ín het rapport."),
-        "fr": ("Quel canal a alimenté chaque analyse, quel capteur a été rejeté et pourquoi, si le "
-               "réordonnancement autonome a tourné (sinon : la raison) — le choix des canaux détermine "
-               "le résultat et figure donc dans le rapport."),
-        "en": ("Which channel fed each analysis, which sensor was rejected and why, whether the "
-               "autonomic re-ranking ran (and if not: the reason) — channel choice determines the "
-               "result, so it lives in the report."),
-        "de": ("Welcher Kanal welche Analyse speiste, welcher Sensor verworfen wurde und warum, ob die "
-               "autonome Umordnung lief (und wenn nicht: der Grund) — die Kanalwahl bestimmt das "
-               "Ergebnis und steht darum im Bericht.")},
-    "fp_new_6_t": {"nl": "Dubbele AHI en fysiologische lastmaten",
-                   "fr": "IAH double et mesures de charge physiologiques",
-                   "en": "Dual AHI and physiological burden measures",
-                   "de": "Doppelter AHI und physiologische Lastmaße"},
+    "nl": "Wie het hypnogram in de browser corrigeert, krijgt een volledig herrekende analyse en een verslag met één ernstklasse, niet een oud getal naast een nieuw.",
+    "fr": "Qui corrige l'hypnogramme dans le navigateur obtient une analyse entièrement recalculée et un rapport avec une seule classe de sévérité, non un ancien chiffre à côté d'un nouveau.",
+    "en": "Correcting the hypnogram in the browser gives a fully recomputed analysis and a report with one severity class, not an old number next to a new one.",
+    "de": "Wer das Hypnogramm im Browser korrigiert, erhält eine vollständig neu berechnete Analyse und einen Bericht mit einem einzigen Schweregrad, nicht eine alte Zahl neben einer neuen.",
+},
+    "fp_new_6_t": {
+    "nl": "Export naar het dossier",
+    "fr": "Export vers le dossier",
+    "en": "Export to the record",
+    "de": "Export in die Akte",
+},
     "fp_new_6_b": {
-        "nl": ("Regel 1A (3 %/arousal) en Regel 1B/CMS (4 %) naast elkaar, plus hypoxic en ventilatory "
-               "burden en klinische fenotypes (POSA — alleen bij herkende houdingscodering — en "
-               "REM-predominantie)."),
-        "fr": ("Règle 1A (3 %/éveil) et règle 1B/CMS (4 %) côte à côte, plus charges hypoxique et "
-               "ventilatoire et phénotypes cliniques (SAOS positionnel — uniquement si le codage de "
-               "position est reconnu — et prédominance REM)."),
-        "en": ("Rule 1A (3 %/arousal) and Rule 1B/CMS (4 %) side by side, plus hypoxic and ventilatory "
-               "burden and clinical phenotypes (positional OSA — only when position coding is "
-               "recognised — and REM predominance)."),
-        "de": ("Regel 1A (3 %/Arousal) und Regel 1B/CMS (4 %) nebeneinander, dazu hypoxische und "
-               "ventilatorische Last und klinische Phänotypen (lageabhängiges OSAS — nur bei erkannter "
-               "Positionskodierung — und REM-Prädominanz).")},
+    "nl": "Naast PDF en Excel: EDF+ met de gescoorde events als annotaties, en een FHIR-rapport dat de bevindingen draagt maar geen behandeladvies.",
+    "fr": "Outre le PDF et Excel : EDF+ avec les événements scorés en annotations, et un rapport FHIR qui porte les résultats mais aucun conseil thérapeutique.",
+    "en": "Besides PDF and Excel: EDF+ with the scored events as annotations, and a FHIR report that carries the findings but no treatment advice.",
+    "de": "Neben PDF und Excel: EDF+ mit den ausgewerteten Ereignissen als Annotationen und ein FHIR-Bericht, der die Befunde trägt, aber keine Behandlungsempfehlung.",
+},
 }
 TRANSLATIONS.update(_FP_NEW_V0386)
 
@@ -5175,4 +5164,255 @@ TRANSLATIONS.update({
         "en": "Central portion ≥10 s → reclassified as central",
         "de": "Zentraler Anteil ≥10 s → als zentral reklassifiziert"},
     "pdf_ref": {"nl": "Ref", "fr": "Réf.", "en": "Ref", "de": "Ref."},
+})
+
+# v0.40.9 — landingspagina: wat de AASM v3-handleiding vraagt en wat psgscoring doet;
+# tegels en roadmap op de stand van december 2026.
+TRANSLATIONS.update({
+    "fp_nav_aasm": {
+        "nl": "AASM v3",
+        "fr": "AASM v3",
+        "en": "AASM v3",
+        "de": "AASM v3",
+    },
+    "landing_aasm_link": {
+        "nl": "Hoe past de software AASM v3 toe?",
+        "fr": "Comment le logiciel applique-t-il l'AASM v3 ?",
+        "en": "How does the software apply AASM v3?",
+        "de": "Wie wendet die Software AASM v3 an?",
+    },
+    "fp_aasm_tag": {
+        "nl": "// De regels",
+        "fr": "// Les règles",
+        "en": "// The rules",
+        "de": "// Die Regeln",
+    },
+    "fp_aasm_title": {
+        "nl": "AASM v3: wat de handleiding vraagt en wat psgscoring doet",
+        "fr": "AASM v3 : ce que demande le manuel et ce que fait psgscoring",
+        "en": "AASM v3: what the manual asks and what psgscoring does",
+        "de": "AASM v3: was das Manual verlangt und was psgscoring tut",
+    },
+    "fp_aasm_lead": {
+        "nl": "De AASM-handleiding (Manual for the Scoring of Sleep and Associated Events, versie 3, 2023) is geschreven voor een menselijke scoorder. Software moet elke regel omzetten in iets meetbaars. Hieronder staat per regel wat de handleiding vraagt en hoe psgscoring dat toepast, ook waar het afwijkt. Dit overzicht vat samen en vervangt de handleiding niet.",
+        "fr": "Le manuel de l'AASM (Manual for the Scoring of Sleep and Associated Events, version 3, 2023) est écrit pour un scoreur humain. Un logiciel doit traduire chaque règle en quelque chose de mesurable. Voici, règle par règle, ce que demande le manuel et comment psgscoring l'applique, y compris là où il s'en écarte. Cet aperçu résume le manuel et ne le remplace pas.",
+        "en": "The AASM manual (Manual for the Scoring of Sleep and Associated Events, version 3, 2023) is written for a human scorer. Software has to turn every rule into something measurable. Below, rule by rule, is what the manual asks and how psgscoring applies it, including where it deviates. This overview summarises the manual and does not replace it.",
+        "de": "Das AASM-Manual (Manual for the Scoring of Sleep and Associated Events, Version 3, 2023) ist für menschliche Auswerter geschrieben. Software muss jede Regel in etwas Messbares übersetzen. Unten steht Regel für Regel, was das Manual verlangt und wie psgscoring es anwendet, auch dort, wo es abweicht. Diese Übersicht fasst zusammen und ersetzt das Manual nicht.",
+    },
+    "fp_aasm_col_rule": {
+        "nl": "AASM v3",
+        "fr": "AASM v3",
+        "en": "AASM v3",
+        "de": "AASM v3",
+    },
+    "fp_aasm_col_how": {
+        "nl": "psgscoring",
+        "fr": "psgscoring",
+        "en": "psgscoring",
+        "de": "psgscoring",
+    },
+    "fp_aasm_stage_t": {
+        "nl": "Slaapstadia",
+        "fr": "Stades de sommeil",
+        "en": "Sleep stages",
+        "de": "Schlafstadien",
+    },
+    "fp_aasm_stage_r": {
+        "nl": "Epochs van 30 s, ingedeeld in W, N1, N2, N3 en R op basis van EEG, EOG en kin-EMG.",
+        "fr": "Époques de 30 s, classées en W, N1, N2, N3 et R à partir de l'EEG, de l'EOG et de l'EMG mentonnier.",
+        "en": "Epochs of 30 s, staged as W, N1, N2, N3 and R from EEG, EOG and chin EMG.",
+        "de": "Epochen von 30 s, eingeteilt in W, N1, N2, N3 und R anhand von EEG, EOG und Kinn-EMG.",
+    },
+    "fp_aasm_stage_h": {
+        "nl": "Het YASA-model deelt elke epoch in op één EEG-afleiding, met EOG en kin-EMG als die gekozen zijn. Het is een getraind model en geen uitvoering van de visuele regels: spindels en K-complexen worden niet als aparte voorwaarde getoetst. Epochs met lage zekerheid worden gemarkeerd. Corrigeert u het hypnogram, dan wordt de hele analyse herrekend.",
+        "fr": "Le modèle YASA classe chaque époque sur une dérivation EEG, avec l'EOG et l'EMG mentonnier s'ils sont sélectionnés. C'est un modèle entraîné et non une exécution des règles visuelles : fuseaux et complexes K ne sont pas vérifiés comme condition distincte. Les époques de faible certitude sont signalées. Si vous corrigez l'hypnogramme, toute l'analyse est recalculée.",
+        "en": "The YASA model stages each epoch on one EEG derivation, with EOG and chin EMG when selected. It is a trained model, not an execution of the visual rules: spindles and K complexes are not tested as a separate condition. Low-confidence epochs are flagged. If you correct the hypnogram, the whole analysis is recomputed.",
+        "de": "Das YASA-Modell stuft jede Epoche auf einer EEG-Ableitung ein, mit EOG und Kinn-EMG, sofern gewählt. Es ist ein trainiertes Modell und keine Ausführung der visuellen Regeln: Spindeln und K-Komplexe werden nicht als eigene Bedingung geprüft. Epochen mit geringer Sicherheit werden markiert. Korrigieren Sie das Hypnogramm, wird die gesamte Analyse neu berechnet.",
+    },
+    "fp_aasm_apnea_t": {
+        "nl": "Apneu",
+        "fr": "Apnée",
+        "en": "Apnea",
+        "de": "Apnoe",
+    },
+    "fp_aasm_apnea_r": {
+        "nl": "Daling van de piekflow met ≥ 90 % tegenover de basislijn, gedurende ≥ 10 s, gemeten op de oronasale thermistor.",
+        "fr": "Chute du débit de pointe de ≥ 90 % par rapport à la ligne de base, pendant ≥ 10 s, mesurée sur la thermistance oronasale.",
+        "en": "Drop in peak flow of ≥ 90 % from baseline, lasting ≥ 10 s, measured on the oronasal thermal sensor.",
+        "de": "Abfall des Spitzenflusses um ≥ 90 % gegenüber der Baseline über ≥ 10 s, gemessen am oronasalen Thermistor.",
+    },
+    "fp_aasm_apnea_h": {
+        "nl": "Dezelfde drempels: ≥ 90 % en ≥ 10 s, tegenover een basislijn die met de nacht meeloopt. Het klinische profiel zoekt apneus op beide flowsensoren (thermistor en nasale druk) en voegt ze samen. Het verslag vermeldt welk kanaal elke analyse voedde en welke sensor is afgekeurd.",
+        "fr": "Les mêmes seuils : ≥ 90 % et ≥ 10 s, par rapport à une ligne de base qui suit la nuit. Le profil clinique cherche les apnées sur les deux capteurs de débit (thermistance et pression nasale) et les fusionne. Le rapport indique quel canal a alimenté chaque analyse et quel capteur a été rejeté.",
+        "en": "The same thresholds: ≥ 90 % and ≥ 10 s, against a baseline that moves with the night. The clinical profile looks for apneas on both flow sensors (thermistor and nasal pressure) and merges them. The report states which channel fed each analysis and which sensor was rejected.",
+        "de": "Dieselben Schwellen: ≥ 90 % und ≥ 10 s, gegenüber einer Baseline, die mit der Nacht mitläuft. Das klinische Profil sucht Apnoen auf beiden Flusssensoren (Thermistor und Nasendruck) und führt sie zusammen. Der Bericht nennt, welcher Kanal jede Analyse gespeist hat und welcher Sensor verworfen wurde.",
+    },
+    "fp_aasm_type_t": {
+        "nl": "Obstructief, centraal of gemengd",
+        "fr": "Obstructive, centrale ou mixte",
+        "en": "Obstructive, central or mixed",
+        "de": "Obstruktiv, zentral oder gemischt",
+    },
+    "fp_aasm_type_r": {
+        "nl": "Obstructief als de ademinspanning doorgaat, centraal als ze ontbreekt, gemengd als ze eerst ontbreekt en daarna terugkeert.",
+        "fr": "Obstructive si l'effort respiratoire persiste, centrale s'il est absent, mixte s'il est d'abord absent puis réapparaît.",
+        "en": "Obstructive if respiratory effort continues, central if it is absent, mixed if it is absent at first and then returns.",
+        "de": "Obstruktiv, wenn die Atemanstrengung anhält, zentral, wenn sie fehlt, gemischt, wenn sie zunächst fehlt und dann zurückkehrt.",
+    },
+    "fp_aasm_type_h": {
+        "nl": "Gemeten op de thorax- en abdomenband: inspanning onder 20 % van de basislijn geldt als afwezig, boven 40 % als aanwezig. Daartussen krijgt de apneu geen type opgedrongen. Centrale apneus dragen in het verslag een advies tot manuele bevestiging.",
+        "fr": "Mesuré sur les sangles thoracique et abdominale : un effort inférieur à 20 % de la ligne de base est considéré comme absent, supérieur à 40 % comme présent. Entre les deux, aucun type n'est imposé à l'apnée. Les apnées centrales portent dans le rapport un conseil de confirmation manuelle.",
+        "en": "Measured on the thoracic and abdominal belts: effort below 20 % of baseline counts as absent, above 40 % as present. In between, no type is forced on the apnea. Central apneas carry an advice for manual confirmation in the report.",
+        "de": "Gemessen an Thorax- und Abdomengurt: Anstrengung unter 20 % der Baseline gilt als fehlend, über 40 % als vorhanden. Dazwischen wird der Apnoe kein Typ aufgezwungen. Zentrale Apnoen tragen im Bericht einen Hinweis zur manuellen Bestätigung.",
+    },
+    "fp_aasm_hyp_t": {
+        "nl": "Hypopneu",
+        "fr": "Hypopnée",
+        "en": "Hypopnea",
+        "de": "Hypopnoe",
+    },
+    "fp_aasm_hyp_r": {
+        "nl": "Regel 1A (aanbevolen): daling van de flow met ≥ 30 % gedurende ≥ 10 s, met een desaturatie van ≥ 3 % of een arousal. Regel 1B (aanvaardbaar): hetzelfde met een desaturatie van ≥ 4 %. Sensor: nasale druk.",
+        "fr": "Règle 1A (recommandée) : chute du débit de ≥ 30 % pendant ≥ 10 s, avec une désaturation de ≥ 3 % ou un micro-éveil. Règle 1B (acceptable) : idem avec une désaturation de ≥ 4 %. Capteur : pression nasale.",
+        "en": "Rule 1A (recommended): flow drop of ≥ 30 % for ≥ 10 s, with a desaturation of ≥ 3 % or an arousal. Rule 1B (acceptable): the same with a desaturation of ≥ 4 %. Sensor: nasal pressure.",
+        "de": "Regel 1A (empfohlen): Flussabfall um ≥ 30 % über ≥ 10 s, mit einer Entsättigung von ≥ 3 % oder einem Arousal. Regel 1B (akzeptabel): dasselbe mit einer Entsättigung von ≥ 4 %. Sensor: Nasendruck.",
+    },
+    "fp_aasm_hyp_h": {
+        "nl": "Regel 1A bepaalt de AHI in de kop van het verslag; de AHI volgens regel 1B staat ernaast. Het klinische profiel meet per ademteug in plaats van per signaalmonster, en elke voorwaarde heeft een smalle tolerantie in plaats van een harde grens: een daling van 29 % met een duidelijke desaturatie valt niet zomaar weg. Bij polygrafie is er geen EEG en telt alleen de desaturatie.",
+        "fr": "La règle 1A détermine l'IAH en tête du rapport ; l'IAH selon la règle 1B figure à côté. Le profil clinique mesure par cycle respiratoire plutôt que par échantillon, et chaque condition a une tolérance étroite au lieu d'un seuil net : une chute de 29 % avec une désaturation franche n'est pas simplement écartée. En polygraphie, il n'y a pas d'EEG et seule la désaturation compte.",
+        "en": "Rule 1A sets the AHI in the report header; the AHI under rule 1B is shown next to it. The clinical profile measures per breath instead of per sample, and each condition has a narrow tolerance instead of a hard cut: a 29 % drop with a clear desaturation is not simply discarded. In polygraphy there is no EEG and only the desaturation counts.",
+        "de": "Regel 1A bestimmt den AHI im Berichtskopf; der AHI nach Regel 1B steht daneben. Das klinische Profil misst pro Atemzug statt pro Abtastwert, und jede Bedingung hat eine enge Toleranz statt einer harten Grenze: Ein Abfall um 29 % mit deutlicher Entsättigung fällt nicht einfach weg. Bei der Polygraphie gibt es kein EEG, und nur die Entsättigung zählt.",
+    },
+    "fp_aasm_desat_t": {
+        "nl": "Desaturatie",
+        "fr": "Désaturation",
+        "en": "Desaturation",
+        "de": "Entsättigung",
+    },
+    "fp_aasm_desat_r": {
+        "nl": "Een daling van de SpO₂ met ≥ 3 % (of ≥ 4 %) die bij het event hoort. De handleiding legt daarvoor geen tijdvenster vast.",
+        "fr": "Une chute de la SpO₂ de ≥ 3 % (ou ≥ 4 %) associée à l'événement. Le manuel ne fixe pas de fenêtre temporelle.",
+        "en": "A drop in SpO₂ of ≥ 3 % (or ≥ 4 %) associated with the event. The manual does not fix a time window for this.",
+        "de": "Ein Abfall der SpO₂ um ≥ 3 % (oder ≥ 4 %), der zum Ereignis gehört. Das Manual legt dafür kein Zeitfenster fest.",
+    },
+    "fp_aasm_desat_h": {
+        "nl": "De daling wordt gezocht na het event, rekening houdend met de vertraging van de vingeroximeter. Het klinische profiel leidt die vertraging per patiënt af uit de opname zelf. De ODI wordt voor 3 % en voor 4 % afzonderlijk gegeven.",
+        "fr": "La chute est recherchée après l'événement, en tenant compte du retard de l'oxymètre de doigt. Le profil clinique déduit ce retard pour chaque patient à partir de l'enregistrement. L'IDO est donné séparément pour 3 % et pour 4 %.",
+        "en": "The drop is looked for after the event, allowing for the delay of the finger oximeter. The clinical profile derives that delay per patient from the recording itself. The ODI is given separately for 3 % and for 4 %.",
+        "de": "Der Abfall wird nach dem Ereignis gesucht, unter Berücksichtigung der Verzögerung des Fingeroximeters. Das klinische Profil leitet diese Verzögerung pro Patient aus der Aufzeichnung selbst ab. Der ODI wird für 3 % und für 4 % getrennt angegeben.",
+    },
+    "fp_aasm_arousal_t": {
+        "nl": "Arousal",
+        "fr": "Micro-éveil",
+        "en": "Arousal",
+        "de": "Arousal",
+    },
+    "fp_aasm_arousal_r": {
+        "nl": "Abrupte verschuiving van de EEG-frequentie van ≥ 3 s, na ≥ 10 s stabiele slaap. In REM is ook een stijging van het kin-EMG vereist.",
+        "fr": "Changement brusque de la fréquence EEG de ≥ 3 s, après ≥ 10 s de sommeil stable. En REM, une augmentation de l'EMG mentonnier est aussi requise.",
+        "en": "Abrupt shift in EEG frequency of ≥ 3 s, after ≥ 10 s of stable sleep. In REM an increase in chin EMG is also required.",
+        "de": "Abrupte Verschiebung der EEG-Frequenz von ≥ 3 s, nach ≥ 10 s stabilem Schlaf. Im REM ist zusätzlich ein Anstieg des Kinn-EMG erforderlich.",
+    },
+    "fp_aasm_arousal_h": {
+        "nl": "Een neuraal netwerk leest EEG, EOG en kin-EMG samen en is getraind op arousals die door mensen gescoord zijn; events korter dan 3 s vervallen. De REM-voorwaarde wordt niet als aparte regel getoetst. Ontbreekt EOG of kin-EMG, dan neemt een eenvoudigere detector over. Twee menselijke scoorders halen onderling een F1 van ongeveer 0,68: arousals zijn het minst reproduceerbare onderdeel van elke scoring.",
+        "fr": "Un réseau de neurones lit ensemble l'EEG, l'EOG et l'EMG mentonnier et a été entraîné sur des micro-éveils scorés par des humains ; les événements de moins de 3 s sont écartés. La condition REM n'est pas vérifiée comme règle distincte. En l'absence d'EOG ou d'EMG mentonnier, un détecteur plus simple prend le relais. Deux scoreurs humains atteignent entre eux un F1 d'environ 0,68 : les micro-éveils sont la partie la moins reproductible de tout scorage.",
+        "en": "A neural network reads EEG, EOG and chin EMG together and was trained on arousals scored by humans; events shorter than 3 s are dropped. The REM condition is not tested as a separate rule. Without EOG or chin EMG a simpler detector takes over. Two human scorers reach an F1 of about 0.68 between them: arousals are the least reproducible part of any scoring.",
+        "de": "Ein neuronales Netz liest EEG, EOG und Kinn-EMG gemeinsam und wurde an von Menschen ausgewerteten Arousals trainiert; Ereignisse unter 3 s entfallen. Die REM-Bedingung wird nicht als eigene Regel geprüft. Fehlt EOG oder Kinn-EMG, übernimmt ein einfacherer Detektor. Zwei menschliche Auswerter erreichen untereinander einen F1 von etwa 0,68: Arousals sind der am wenigsten reproduzierbare Teil jeder Auswertung.",
+    },
+    "fp_aasm_rera_t": {
+        "nl": "RERA en RDI",
+        "fr": "RERA et RDI",
+        "en": "RERA and RDI",
+        "de": "RERA und RDI",
+    },
+    "fp_aasm_rera_r": {
+        "nl": "Minstens 10 s toenemende ademinspanning of afvlakking van de flow die tot een arousal leidt, zonder aan de criteria voor apneu of hypopneu te voldoen.",
+        "fr": "Au moins 10 s d'effort respiratoire croissant ou d'aplatissement du débit menant à un micro-éveil, sans remplir les critères d'apnée ou d'hypopnée.",
+        "en": "At least 10 s of increasing respiratory effort or flattening of the flow leading to an arousal, without meeting the criteria for apnea or hypopnea.",
+        "de": "Mindestens 10 s zunehmende Atemanstrengung oder Abflachung des Flusses, die zu einem Arousal führt, ohne die Kriterien für Apnoe oder Hypopnoe zu erfüllen.",
+    },
+    "fp_aasm_rera_h": {
+        "nl": "Er bestaat geen openbare dataset met door mensen gescoorde RERA's om dit op te toetsen, en de detector vindt er in de praktijk zeer weinig. Lees de RDI daarom als de AHI, niet als een bijkomende meting.",
+        "fr": "Il n'existe pas de jeu de données public avec des RERA scorés par des humains pour le vérifier, et le détecteur en trouve très peu en pratique. Lisez donc le RDI comme l'IAH, non comme une mesure supplémentaire.",
+        "en": "There is no public dataset with human-scored RERAs to test this against, and in practice the detector finds very few. Read the RDI as the AHI, not as an additional measurement.",
+        "de": "Es gibt keinen öffentlichen Datensatz mit von Menschen ausgewerteten RERAs, an dem sich das prüfen ließe, und der Detektor findet in der Praxis sehr wenige. Lesen Sie den RDI daher als AHI, nicht als zusätzliche Messung.",
+    },
+    "fp_aasm_csr_t": {
+        "nl": "Cheyne-Stokes-ademhaling",
+        "fr": "Respiration de Cheyne-Stokes",
+        "en": "Cheyne-Stokes breathing",
+        "de": "Cheyne-Stokes-Atmung",
+    },
+    "fp_aasm_csr_r": {
+        "nl": "Minstens drie opeenvolgende centrale events, gescheiden door crescendo-decrescendo-ademhaling met een cyclus van ≥ 40 s, én ≥ 5 centrale events per uur slaap over ≥ 2 uur registratie.",
+        "fr": "Au moins trois événements centraux consécutifs, séparés par une respiration en crescendo-decrescendo de cycle ≥ 40 s, et ≥ 5 événements centraux par heure de sommeil sur ≥ 2 heures d'enregistrement.",
+        "en": "At least three consecutive central events separated by crescendo-decrescendo breathing with a cycle of ≥ 40 s, and ≥ 5 central events per hour of sleep over ≥ 2 hours of recording.",
+        "de": "Mindestens drei aufeinanderfolgende zentrale Ereignisse, getrennt durch Crescendo-Decrescendo-Atmung mit einem Zyklus von ≥ 40 s, und ≥ 5 zentrale Ereignisse pro Stunde Schlaf über ≥ 2 Stunden Aufzeichnung.",
+    },
+    "fp_aasm_csr_h": {
+        "nl": "De software zoekt een terugkerend patroon van 40 tot 120 s in de amplitude van de flow. Dat is een signalering en geen uitvoering van de volledige telling: bevestig Cheyne-Stokes altijd op het signaal.",
+        "fr": "Le logiciel cherche un motif récurrent de 40 à 120 s dans l'amplitude du débit. C'est un signalement et non une exécution du décompte complet : confirmez toujours le Cheyne-Stokes sur le signal.",
+        "en": "The software looks for a recurring pattern of 40 to 120 s in the flow amplitude. That is a flag, not an execution of the full count: always confirm Cheyne-Stokes on the signal.",
+        "de": "Die Software sucht ein wiederkehrendes Muster von 40 bis 120 s in der Flussamplitude. Das ist ein Hinweis und keine Ausführung der vollständigen Zählung: Bestätigen Sie Cheyne-Stokes immer am Signal.",
+    },
+    "fp_aasm_index_t": {
+        "nl": "Indices en ernstklasse",
+        "fr": "Indices et classe de sévérité",
+        "en": "Indices and severity class",
+        "de": "Indizes und Schweregrad",
+    },
+    "fp_aasm_index_r": {
+        "nl": "AHI = apneus en hypopneus per uur slaap. Bij polygrafie zonder EEG: per uur registratie (REI).",
+        "fr": "IAH = apnées et hypopnées par heure de sommeil. En polygraphie sans EEG : par heure d'enregistrement (REI).",
+        "en": "AHI = apneas and hypopneas per hour of sleep. In polygraphy without EEG: per hour of recording (REI).",
+        "de": "AHI = Apnoen und Hypopnoen pro Stunde Schlaf. Bei Polygraphie ohne EEG: pro Stunde Aufzeichnung (REI).",
+    },
+    "fp_aasm_index_h": {
+        "nl": "De AHI gebruikt de slaaptijd uit het hypnogram. Bij polygrafie telt alleen de tijd met een geldig flow- en SpO₂-signaal, zodat een losgekomen sensor geen events of uren toevoegt. Ernstklassen op 5, 15 en 30 per uur. Een split-night krijgt indices per nachthelft en geen ernstklasse over de hele nacht.",
+        "fr": "L'IAH utilise le temps de sommeil de l'hypnogramme. En polygraphie, seul le temps avec un signal de débit et de SpO₂ valide compte, afin qu'un capteur détaché n'ajoute ni événements ni heures. Classes de sévérité à 5, 15 et 30 par heure. Une nuit divisée reçoit des indices par moitié de nuit et pas de classe de sévérité sur la nuit entière.",
+        "en": "The AHI uses the sleep time from the hypnogram. In polygraphy only time with a valid flow and SpO₂ signal counts, so that a detached sensor adds neither events nor hours. Severity classes at 5, 15 and 30 per hour. A split-night gets indices per half of the night and no severity class over the whole night.",
+        "de": "Der AHI verwendet die Schlafzeit aus dem Hypnogramm. Bei der Polygraphie zählt nur die Zeit mit gültigem Fluss- und SpO₂-Signal, damit ein gelöster Sensor weder Ereignisse noch Stunden hinzufügt. Schweregrade bei 5, 15 und 30 pro Stunde. Eine Split-Night erhält Indizes pro Nachthälfte und keinen Schweregrad über die ganze Nacht.",
+    },
+    "fp_aasm_plm_t": {
+        "nl": "Periodieke beenbewegingen",
+        "fr": "Mouvements périodiques des jambes",
+        "en": "Periodic limb movements",
+        "de": "Periodische Beinbewegungen",
+    },
+    "fp_aasm_plm_r": {
+        "nl": "Een beenbeweging duurt 0,5 tot 10 s en stijgt ≥ 8 µV boven rust; een reeks telt vanaf vier bewegingen met 5 tot 90 s ertussen. Bewegingen rond een respiratoir event tellen niet mee.",
+        "fr": "Un mouvement de jambe dure de 0,5 à 10 s et dépasse le repos de ≥ 8 µV ; une série compte à partir de quatre mouvements espacés de 5 à 90 s. Les mouvements autour d'un événement respiratoire ne comptent pas.",
+        "en": "A limb movement lasts 0.5 to 10 s and rises ≥ 8 µV above rest; a series counts from four movements 5 to 90 s apart. Movements around a respiratory event do not count.",
+        "de": "Eine Beinbewegung dauert 0,5 bis 10 s und steigt ≥ 8 µV über Ruhe; eine Serie zählt ab vier Bewegungen im Abstand von 5 bis 90 s. Bewegungen um ein respiratorisches Ereignis zählen nicht.",
+    },
+    "fp_aasm_plm_h": {
+        "nl": "Dezelfde drempels. Het einde van een beweging wordt nog niet volgens de AASM-regel bepaald, waardoor de telling lager uitvalt dan bij menselijke scoorders. Lees de PLM-index als een ondergrens.",
+        "fr": "Les mêmes seuils. La fin d'un mouvement n'est pas encore déterminée selon la règle AASM, de sorte que le décompte est inférieur à celui de scoreurs humains. Lisez l'indice PLM comme une limite inférieure.",
+        "en": "The same thresholds. The end of a movement is not yet determined by the AASM rule, so the count comes out lower than that of human scorers. Read the PLM index as a lower bound.",
+        "de": "Dieselben Schwellen. Das Ende einer Bewegung wird noch nicht nach der AASM-Regel bestimmt, wodurch die Zählung niedriger ausfällt als bei menschlichen Auswertern. Lesen Sie den PLM-Index als Untergrenze.",
+    },
+    "fp_aasm_not_t": {
+        "nl": "Wat niet gescoord wordt.",
+        "fr": "Ce qui n'est pas scoré.",
+        "en": "What is not scored.",
+        "de": "Was nicht ausgewertet wird.",
+    },
+    "fp_aasm_not_b": {
+        "nl": "Hypoventilatie (er is geen CO₂-kanaal), de pediatrische regels, bruxisme en REM-slaap zonder atonie. De software past de regels voor volwassenen toe.",
+        "fr": "L'hypoventilation (il n'y a pas de canal CO₂), les règles pédiatriques, le bruxisme et le sommeil REM sans atonie. Le logiciel applique les règles pour adultes.",
+        "en": "Hypoventilation (there is no CO₂ channel), the paediatric rules, bruxism and REM sleep without atonia. The software applies the adult rules.",
+        "de": "Hypoventilation (es gibt keinen CO₂-Kanal), die pädiatrischen Regeln, Bruxismus und REM-Schlaf ohne Atonie. Die Software wendet die Regeln für Erwachsene an.",
+    },
+    "fp_aasm_profile_t": {
+        "nl": "Welk profiel.",
+        "fr": "Quel profil.",
+        "en": "Which profile.",
+        "de": "Welches Profil.",
+    },
+    "fp_aasm_profile_b": {
+        "nl": "Het klinische profiel van psgscoring heet aasm_v3_breath_dual. Het verslag vermeldt bij elke studie het gebruikte profiel en de versie van de bibliotheek. Regelsets van oudere edities en van CMS zijn als profiel beschikbaar voor heranalyse.",
+        "fr": "Le profil clinique de psgscoring s'appelle aasm_v3_breath_dual. Le rapport indique pour chaque étude le profil utilisé et la version de la bibliothèque. Les jeux de règles d'éditions antérieures et de CMS sont disponibles comme profils pour une réanalyse.",
+        "en": "The clinical profile of psgscoring is called aasm_v3_breath_dual. The report states the profile used and the library version for every study. Rule sets of earlier editions and of CMS are available as profiles for re-analysis.",
+        "de": "Das klinische Profil von psgscoring heißt aasm_v3_breath_dual. Der Bericht nennt zu jeder Studie das verwendete Profil und die Version der Bibliothek. Regelsätze früherer Ausgaben und von CMS stehen als Profile für eine Neuauswertung bereit.",
+    },
 })

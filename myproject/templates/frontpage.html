@@ -429,7 +429,37 @@
   .scoring-note .sn-icon { font-size: 1.4rem; flex-shrink: 0; }
   .scoring-note strong { color: var(--text); }
 
-  #new      { background: var(--bg); }
+  /* AASM v3: per regel wat de handleiding vraagt en wat de software doet.
+     Drie kolommen vanaf 860 px, daaronder gestapeld met een etiket per cel. */
+  #aasm { background: var(--bg); border-top: 1px solid var(--border); }
+  .rules { margin-top: 2.2rem; border: 1px solid var(--border); border-radius: 14px;
+           background: var(--surface); overflow: hidden; }
+  .rule { padding: 1.3rem 1.4rem; border-top: 1px solid var(--border); }
+  .rule:first-child { border-top: 0; }
+  .rule h3 { font-size: 1.02rem; margin: 0 0 .7rem; color: var(--text); }
+  .rule p { margin: 0 0 .8rem; font-size: .92rem; line-height: 1.65; color: var(--text-soft);
+            max-width: 68ch; }
+  .rule p:last-child { margin-bottom: 0; }
+  .rule .who { display: block; font-size: .78rem; font-weight: 700; color: var(--accent);
+               margin-bottom: .15rem; }
+  .rule .asked .who { color: var(--muted); }
+  .rules-head { display: none; }
+  @media (min-width: 860px) {
+    .rules-head, .rule { display: grid; grid-template-columns: 13rem 1fr 1.35fr; gap: 0 2rem; }
+    .rules-head { padding: .8rem 1.4rem; background: rgba(15,28,58,0.03);
+                  font-size: .8rem; font-weight: 700; color: var(--muted); }
+    .rule h3 { margin: 0; }
+    .rule p { margin: 0; }
+    .rule .who { position: absolute; width: 1px; height: 1px; overflow: hidden;
+                 clip: rect(0 0 0 0); white-space: nowrap; }
+  }
+  .rules-notes { margin-top: 1.4rem; font-size: .92rem; line-height: 1.65;
+                 color: var(--text-soft); max-width: 78ch; }
+  .rules-notes p { margin: 0 0 .7rem; }
+  .rules-notes strong { color: var(--text); }
+  .rules-notes code { font-size: .86em; }
+
+  #new      { background: var(--bg); border-top: 1px solid var(--border); }
   #roadmap  { background: var(--surface); border-top: 1px solid var(--border); }
 
   /* ── INVITATION TO SLEEP CENTRES ── */
@@ -497,6 +527,7 @@
     <a href="#yasa">{{ t('fp_nav_yasa') }}</a>
     <a href="#app">{{ t('fp_nav_app') }}</a>
     <a href="#workflow">{{ t('fp_nav_workflow') }}</a>
+    <a href="#aasm">{{ t('fp_nav_aasm') }}</a>
     <a href="#new">{{ t('fp_new_title') }}</a>
     <a href="#roadmap">{{ t('fp_road_title') }}</a>
     <a href="#invite">{{ t('fp_inv_nav') }}</a>
@@ -726,6 +757,33 @@ stats = yasa.<span class="fn">sleep_statistics</span>(hypno, sf_hyp=<span class=
   </div>
 </section>
 
+<!-- AASM v3: de regel naast de toepassing -->
+<section id="aasm">
+  <div class="section-inner">
+    <div class="section-tag">{{ t('fp_aasm_tag') }}</div>
+    <h2 class="section-title reveal">{{ t('fp_aasm_title') }}</h2>
+    <p class="section-lead reveal">{{ t('fp_aasm_lead') }}</p>
+
+    <div class="rules">
+      <div class="rules-head" aria-hidden="true">
+        <span></span><span>{{ t('fp_aasm_col_rule') }}</span><span>{{ t('fp_aasm_col_how') }}</span>
+      </div>
+      {% for k in ['stage', 'apnea', 'type', 'hyp', 'desat', 'arousal', 'rera', 'csr', 'index', 'plm'] %}
+      <div class="rule" id="aasm-{{ k }}">
+        <h3>{{ t('fp_aasm_' ~ k ~ '_t') }}</h3>
+        <p class="asked"><span class="who">{{ t('fp_aasm_col_rule') }}</span>{{ t('fp_aasm_' ~ k ~ '_r') }}</p>
+        <p class="done"><span class="who">{{ t('fp_aasm_col_how') }}</span>{{ t('fp_aasm_' ~ k ~ '_h') }}</p>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="rules-notes">
+      <p><strong>{{ t('fp_aasm_not_t') }}</strong> {{ t('fp_aasm_not_b') }}</p>
+      <p><strong>{{ t('fp_aasm_profile_t') }}</strong> {{ t('fp_aasm_profile_b') }}</p>
+    </div>
+  </div>
+</section>
+
 <!-- WHAT'S NEW -->
 <section id="new">
   <div class="section-inner">
@@ -735,15 +793,15 @@ stats = yasa.<span class="fn">sleep_statistics</span>(hypno, sf_hyp=<span class=
 
     <div class="item-list">
       <div class="item reveal">
-        <span class="item-icon">🎯</span>
+        <span class="item-icon">🧠</span>
         <div><h4>{{ t('fp_new_1_t') }}</h4><p>{{ t('fp_new_1_b') }}</p></div>
       </div>
       <div class="item reveal">
-        <span class="item-icon">⚖️</span>
+        <span class="item-icon">📊</span>
         <div><h4>{{ t('fp_new_2_t') }}</h4><p>{{ t('fp_new_2_b') }}</p></div>
       </div>
       <div class="item reveal">
-        <span class="item-icon">🫁</span>
+        <span class="item-icon">🏠</span>
         <div><h4>{{ t('fp_new_3_t') }}</h4><p>{{ t('fp_new_3_b') }}</p></div>
       </div>
       <div class="item reveal">
@@ -751,11 +809,11 @@ stats = yasa.<span class="fn">sleep_statistics</span>(hypno, sf_hyp=<span class=
         <div><h4>{{ t('fp_new_4_t') }}</h4><p>{{ t('fp_new_4_b') }}</p></div>
       </div>
       <div class="item reveal">
-        <span class="item-icon">📝</span>
+        <span class="item-icon">✏️</span>
         <div><h4>{{ t('fp_new_5_t') }}</h4><p>{{ t('fp_new_5_b') }}</p></div>
       </div>
       <div class="item reveal">
-        <span class="item-icon">〰️</span>
+        <span class="item-icon">🔗</span>
         <div><h4>{{ t('fp_new_6_t') }}</h4><p>{{ t('fp_new_6_b') }}</p></div>
       </div>
     </div>
@@ -789,14 +847,6 @@ stats = yasa.<span class="fn">sleep_statistics</span>(hypno, sf_hyp=<span class=
       <div class="item coming reveal">
         <span class="item-icon">🌐</span>
         <div><h4>{{ t('fp_road_3_t') }}</h4><p>{{ t('fp_road_3_b') }}</p></div>
-      </div>
-      <div class="item coming reveal">
-        <span class="item-icon">🔗</span>
-        <div><h4>{{ t('fp_road_4_t') }}</h4><p>{{ t('fp_road_4_b') }}</p></div>
-      </div>
-      <div class="item coming reveal">
-        <span class="item-icon">🖥️</span>
-        <div><h4>{{ t('fp_road_6_t') }}</h4><p>{{ t('fp_road_6_b') }}</p></div>
       </div>
     </div>
   </div>

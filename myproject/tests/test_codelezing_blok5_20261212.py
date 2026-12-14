@@ -93,6 +93,8 @@ DE_GELIJK_AAN_EN = {
     "severity_normal_label", "maximum", "minimum", "optional", "start_s", "prov_thermistor",
     "prov_software", "ch_thorax_label", "ch_abdomen_label", "ch_position_label",
     "fp_nav_workflow", "fp_nav_stack", "fp_nav_credits",
+    # namen van de handleiding en de bibliotheek (landingspagina, 0.40.9)
+    "fp_nav_aasm", "fp_aasm_col_rule", "fp_aasm_col_how",
 }
 
 

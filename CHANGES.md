@@ -1,3 +1,29 @@
+# v0.40.9 — 2026-12-14 — landingspagina: AASM v3-uitleg, stand december 2026
+
+**Geen wijziging aan de scoring, het verslag of psgscoring. Alleen de publieke pagina's.**
+
+- **Nieuwe sectie "AASM v3: wat de handleiding vraagt en wat psgscoring doet"** op de
+  productpagina (`/about#aasm`), in vier talen. Tien regels, elk met de eis van de handleiding
+  naast de toepassing: slaapstadia, apneu, type apneu, hypopneu (regel 1A en 1B), desaturatie,
+  arousal, RERA en RDI, Cheyne-Stokes, indices en ernstklasse, periodieke beenbewegingen. De
+  afwijkingen staan erbij: staging is een getraind model en geen uitvoering van de visuele regels,
+  de REM-voorwaarde voor arousals wordt niet apart getoetst, RERA's worden nauwelijks gevonden,
+  Cheyne-Stokes is een signalering, de PLM-index is een ondergrens. Daaronder wat niet gescoord
+  wordt (hypoventilatie, pediatrische regels, bruxisme, REM zonder atonie).
+- **Tegelpagina van de kliniek** krijgt een link naar die uitleg.
+- **"Wat is nieuw" op de stand van winter 2026**: arousals door het U-Net, maten voorbij de AHI,
+  polygrafie zonder EEG, correctie herrekent de analyse, export als EDF+ en FHIR; split-night
+  blijft staan.
+- **Verouderde beweringen weg.** De robuustheidsgraad A/B/C en de driepuntssweep stonden nog op
+  de pagina terwijl het verslag ze niet meer toont; daar staat nu dat regel 1A en 1B naast elkaar
+  gerapporteerd worden. "Downloadbaar als PNG/CSV" is PDF en Excel geworden. FHIR-export en de
+  editor in de browser staan niet langer op de roadmap, want ze bestaan. De validatiestudie
+  vermeldt de goedkeuring van het ethisch comité in plaats van een protocolversie.
+- **Toetsen:** `tests/test_landing_aasm_20261214.py` (52, faalden alle eerst): elke regel staat er
+  in elke taal met beide helften, de drempels van de handleiding staan erin, de pagina belooft
+  geen robuustheidsgraad meer, de roadmap noemt niet wat al bestaat, navigatie en tegelpagina
+  wijzen naar een bestaand anker. De opmaak is niet in een browser bekeken.
+
 # v0.40.8 — 2026-12-13 — onderhoud (codelezing 11-12, blok 5)
 
 **Geen wijziging aan psgscoring (pin 0.40.1); de scoring is ongewijzigd.**
