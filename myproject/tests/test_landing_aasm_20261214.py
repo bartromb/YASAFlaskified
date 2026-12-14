@@ -110,7 +110,7 @@ def test_roadmap_noemt_niet_wat_al_bestaat(client):
     roadmap = _sectie(_pagina(client, "/about", "sleepai.be", "nl"), "roadmap")
     assert TRANSLATIONS["fp_road_4_t"]["nl"] not in roadmap          # FHIR-export
     assert TRANSLATIONS["fp_road_6_t"]["nl"] not in roadmap          # editor in de browser
-    assert roadmap.count('class="item coming') == 3
+    assert roadmap.count('item coming"') == 3
 
 
 @pytest.mark.parametrize("lang", LANGS)
@@ -121,3 +121,27 @@ def test_navigatie_en_tegelpagina_wijzen_naar_de_uitleg(client, lang):
     assert 'href="/about#aasm"' in tegels
     assert TRANSLATIONS["landing_aasm_link"][lang].split("'")[0] in _tekst(tegels)
     assert "<script" not in tegels
+
+
+# ── Opmaak 0.40.10: geen pictogrammen, niets van buiten, geen script ──────────
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_productpagina_laadt_niets_van_buiten_en_draagt_geen_pictogrammen(client, lang):
+    """De pagina haalde lettertypes en Bootstrap bij derden; elke bezoeker van een kliniekpagina
+    gaf zo zijn adres aan die partijen. Pictogrammen waren emoji in het sjabloon en in één tekst."""
+    html = _pagina(client, "/about", "sleepai.be", lang)
+    kop = html[:html.find("</head>")]
+    assert not re.search(r"""(?:href|src)=["']https?://""", kop), "de kop laadt iets van buiten"
+    assert "<script" not in html and "@import" not in html and "url(http" not in html
+    emoji = re.findall("[\U0001F000-\U0001FAFF☀-➿⬀-⯿️〰]", html)
+    assert emoji == [], f"{lang}: {sorted(set(emoji))}"
+    assert 'class="bi ' not in html, "pictogramlettertype van Bootstrap"
+
+
+def test_aanmeldformulier_staat_er_nog_volledig(client):
+    html = _pagina(client, "/about", "sleepai.be", "nl")
+    formulier = html[html.find("<form"):html.find("</form>")]
+    for stuk in ('method="POST"', 'action="/login"', 'name="csrf_token"', 'name="username"',
+                 'name="password"', 'autocomplete="current-password"', 'type="submit"'):
+        assert stuk in formulier, stuk
+    assert formulier.count("<label for=") == 2

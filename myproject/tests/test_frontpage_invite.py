@@ -63,7 +63,7 @@ def test_each_language_has_its_own_text(client):
     titles = {}
     for lang in LANGS:
         seg = _invite_section(_frontpage(client, lang))
-        match = re.search(r'section-title reveal">([^<]+)<', seg)
+        match = re.search(r"<h2>([^<]+)<", seg)      # de titel van het deel (opmaak 0.40.10)
         assert match, f"{lang}: no section title in the invitation"
         titles[lang] = match.group(1).strip()
 

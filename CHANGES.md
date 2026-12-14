@@ -1,3 +1,26 @@
+# v0.40.10 — 2026-12-14 — productpagina in een nieuwe opmaak, zonder pictogrammen
+
+**Alleen de opmaak van de productpagina (`/about`, en `/` waar de tegels uit staan). De teksten
+zijn dezelfde; geen wijziging aan scoring, verslag of psgscoring.**
+
+- **Andere indeling.** Bovenaan een donkere band met de titel, het aanmeldformulier en een
+  hypnogram als illustratie. Daaronder leest de pagina als een dossier: de titel van elk deel
+  links (blijft staan bij het scrollen), de inhoud rechts als lijst met scheidingslijnen in plaats
+  van kaartjes. De vier stappen zijn genummerd omdat ze een volgorde zijn. Het AASM-deel houdt
+  zijn drie kolommen over de volle breedte.
+- **Geen pictogrammen meer**: de emoji bij tegels, lijsten en het voorbehoud, de initialen in
+  cirkels bij de credits en het pictogramlettertype bij het formulier zijn weg. De emoji in de
+  tekst "Actieve ontwikkeling" is in de vier talen geschrapt.
+- **Niets meer van buiten.** De pagina laadde lettertypes van Google en Bootstrap met zijn
+  pictogrammen van een CDN; elke bezoeker gaf zo zijn adres aan die partijen. Nu gebruikt ze de
+  lettertypes van het toestel en eigen CSS. Er is ook geen script meer: de inhoud verscheen pas
+  bij het scrollen en is nu gewoon zichtbaar.
+- **Toegankelijkheid:** zichtbare focus, etiketten gekoppeld aan de invoervelden, navigatie die op
+  een smal scherm horizontaal schuift, geen beweging.
+- **Toetsen:** de pagina laadt niets van buiten en draagt geen pictogrammen (vier talen), het
+  aanmeldformulier staat er volledig; twee bestaande toetsen zochten de oude klassenamen en
+  volgen de nieuwe opmaak. Bekeken in een browser op 1360 px en 390 px breed.
+
 # v0.40.9 — 2026-12-14 — landingspagina: AASM v3-uitleg, stand december 2026
 
 **Geen wijziging aan de scoring, het verslag of psgscoring. Alleen de publieke pagina's.**

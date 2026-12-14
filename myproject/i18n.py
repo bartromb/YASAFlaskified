@@ -3433,10 +3433,10 @@ TRANSLATIONS.update(_V0110_FRONT_LIGHT)
 _V0112_FRONT_FRESH = {
     # Work-in-progress disclaimer (top of hero, subtle)
     "fp_wip_chip": {
-        "nl": "🚧 Actieve ontwikkeling — interface en functies veranderen regelmatig",
-        "fr": "🚧 Développement actif — l'interface et les fonctions évoluent régulièrement",
-        "en": "🚧 Active development — interface and features change regularly",
-        "de": "🚧 Aktive Entwicklung — Oberfläche und Funktionen ändern sich regelmäßig",
+        "nl": "Actieve ontwikkeling — interface en functies veranderen regelmatig",
+        "fr": "Développement actif — l'interface et les fonctions évoluent régulièrement",
+        "en": "Active development — interface and features change regularly",
+        "de": "Aktive Entwicklung — Oberfläche und Funktionen ändern sich regelmäßig",
     },
 
     # "What's new" section
