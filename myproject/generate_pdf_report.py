@@ -838,6 +838,9 @@ def _is_central_dominant(rsum):
 _WARNING_KEYS = {
     "emg_channel_missing": "pdf_warn_emg_missing",
     "eog_channel_missing": "pdf_warn_eog_missing",
+    "eeg_channel_flat": "pdf_warn_eeg_flat",
+    "eog_channel_flat": "pdf_warn_eog_flat",
+    "emg_channel_flat": "pdf_warn_emg_flat",
     "all_epochs_artefact": "pdf_warn_all_artefact",
     "dc_highpass_applied": "pdf_warn_dc_highpass",
     "atypical_topography": "pdf_warn_topography",
@@ -1094,6 +1097,13 @@ def _clinical_flags(rsum, pneumo, ss, asum, lang="nl", warnings=None,
             continue
         key = _WARNING_KEYS.get(w.get("code"))
         txt = t(key, lang) if key else (w.get("message") or "")
+        if key and "{" in txt:
+            # Tekst met kanaalnaam en aandeel. De naam komt uit de EDF-kop, dus ontdaan van opmaak.
+            try:
+                txt = txt.format(**{k: _vrije_tekst(v)
+                                    for k, v in (w.get("params") or {}).items()})
+            except (KeyError, IndexError):
+                txt = w.get("message") or ""
         if txt:
             flags.append(txt)
     ph = (rsum or {}).get("phenotypes") or {}

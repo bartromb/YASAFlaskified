@@ -33,6 +33,7 @@ from job_store import job_lock, resolve_edf_path, write_json_atomic
 from pneumo_analysis import detect_channels as pneumo_detect_channels
 from pneumo_analysis import run_pneumo_analysis
 from result_shape import normalize_results, report_language
+from staging_channels import flat_channel_warnings
 from yasa_analysis import run_full_analysis, run_sleep_staging
 
 logger = logging.getLogger("yasaflaskified.worker")
@@ -366,6 +367,7 @@ def run_analysis_job(job_id: str, correction: dict | None = None) -> dict:
 
     _rec_s = None
     _staging_warning = None
+    _flat_warnings: list[dict] = []
     if is_polygraphy:
         _set_progress(job_id, 3, 10, "Polygrafie — geen slaapstaging...")
         # De opnameduur komt uit de EDF-header; daar is geen kanaal voor nodig.
@@ -397,6 +399,7 @@ def run_analysis_job(job_id: str, correction: dict | None = None) -> dict:
             ch for ch in [eeg_ch, eog_ch, emg_ch] if ch
         ))
         raw_staging = _load_edf(edf_path, staging_needed, label="STAGING")
+        _flat_warnings = flat_channel_warnings(raw_staging, eeg_ch, eog_ch, emg_ch)
         staging_result = dict(_vorig.get("staging") or {"success": True})
         hypno = _manual_staging(staging_result, _vorig, _hypno_manueel, correction)
         staging_ok = True
@@ -411,6 +414,7 @@ def run_analysis_job(job_id: str, correction: dict | None = None) -> dict:
         ))
         logger.info("STAGING EDF laden (%d kanalen)...", len(staging_needed))
         raw_staging = _load_edf(edf_path, staging_needed, label="STAGING")
+        _flat_warnings = flat_channel_warnings(raw_staging, eeg_ch, eog_ch, emg_ch)
 
         # ── Stap 2: Staging uitvoeren (snel: 3 kanalen) ───────────
         _set_progress(job_id, 3, 10, "Slaapstaging (AI-model)...")
@@ -616,7 +620,7 @@ def run_analysis_job(job_id: str, correction: dict | None = None) -> dict:
         logger.debug("Clipping-check mislukt (niet-kritiek): %s", e)
 
     # Blokkerende bevindingen die de gebruiker MOET zien, niet als voetnoot.
-    analysis_warnings: list[dict] = list(_channel_warnings)
+    analysis_warnings: list[dict] = [*_channel_warnings, *_flat_warnings]
     if _staging_warning:
         analysis_warnings.append(_staging_warning)
     if _hypno_manueel is not None:

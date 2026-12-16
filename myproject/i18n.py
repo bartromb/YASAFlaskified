@@ -2216,6 +2216,24 @@ _PDF_AASM_V3 = {
         "en": "No EOG in this EDF file. Sleep staging runs without eye movements and is therefore less reliable.",
         "de": "Kein EOG in dieser EDF-Datei. Die Schlafstadienbestimmung läuft ohne Augenbewegungen und ist daher weniger zuverlässig.",
     },
+    "pdf_warn_eeg_flat": {
+        "nl": "EEG-kanaal {channel} is vlak in {pct} % van de opname. De slaapstadia rusten op dit kanaal en kunnen onjuist zijn, en daarmee ook de slaaptijd en de indexen per uur slaap. Controleer het hypnogram of kies een ander EEG-kanaal.",
+        "fr": "Le canal EEG {channel} est plat pendant {pct} % de l'enregistrement. Les stades de sommeil reposent sur ce canal et peuvent être erronés, tout comme le temps de sommeil et les index par heure de sommeil. Vérifiez l'hypnogramme ou choisissez un autre canal EEG.",
+        "en": "EEG channel {channel} is flat for {pct} % of the recording. The sleep stages rely on this channel and may be wrong, and with them the sleep time and the indices per hour of sleep. Check the hypnogram or choose another EEG channel.",
+        "de": "EEG-Kanal {channel} ist in {pct} % der Aufzeichnung flach. Die Schlafstadien beruhen auf diesem Kanal und können falsch sein, ebenso die Schlafzeit und die Indizes pro Stunde Schlaf. Prüfen Sie das Hypnogramm oder wählen Sie einen anderen EEG-Kanal.",
+    },
+    "pdf_warn_eog_flat": {
+        "nl": "EOG-kanaal {channel} is vlak in {pct} % van de opname. De slaapstadia, vooral waak en REM, en de arousals kunnen daardoor onjuist zijn. Controleer het hypnogram of kies een ander EOG-kanaal.",
+        "fr": "Le canal EOG {channel} est plat pendant {pct} % de l'enregistrement. Les stades de sommeil, surtout l'éveil et le REM, et les micro-éveils peuvent donc être erronés. Vérifiez l'hypnogramme ou choisissez un autre canal EOG.",
+        "en": "EOG channel {channel} is flat for {pct} % of the recording. The sleep stages, wake and REM in particular, and the arousals may therefore be wrong. Check the hypnogram or choose another EOG channel.",
+        "de": "EOG-Kanal {channel} ist in {pct} % der Aufzeichnung flach. Die Schlafstadien, vor allem Wach und REM, und die Arousals können daher falsch sein. Prüfen Sie das Hypnogramm oder wählen Sie einen anderen EOG-Kanal.",
+    },
+    "pdf_warn_emg_flat": {
+        "nl": "Kin-EMG-kanaal {channel} is vlak in {pct} % van de opname. De slaapstadia, vooral REM, en de arousals kunnen daardoor onjuist zijn. Controleer het hypnogram of kies een ander kin-EMG-kanaal.",
+        "fr": "Le canal EMG mentonnier {channel} est plat pendant {pct} % de l'enregistrement. Les stades de sommeil, surtout le REM, et les micro-éveils peuvent donc être erronés. Vérifiez l'hypnogramme ou choisissez un autre canal EMG mentonnier.",
+        "en": "Chin EMG channel {channel} is flat for {pct} % of the recording. The sleep stages, REM in particular, and the arousals may therefore be wrong. Check the hypnogram or choose another chin EMG channel.",
+        "de": "Kinn-EMG-Kanal {channel} ist in {pct} % der Aufzeichnung flach. Die Schlafstadien, vor allem REM, und die Arousals können daher falsch sein. Prüfen Sie das Hypnogramm oder wählen Sie einen anderen Kinn-EMG-Kanal.",
+    },
     "pdf_warn_all_artefact": {
         "nl": "Alle epochs zijn als artefact gemarkeerd; er blijft geen slaaptijd over om indices op te baseren. Controleer of het opgegeven EEG-kanaal werkelijk een EEG is.",
         "fr": "Toutes les époques sont marquées comme artefact ; il ne reste aucun temps de sommeil pour calculer les index. Vérifiez que le canal EEG indiqué est bien un EEG.",

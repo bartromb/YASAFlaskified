@@ -1,3 +1,24 @@
+# v0.40.11 — 2026-12-16 — melding bij een vlak EEG, EOG of kin-EMG
+
+**Alleen een melding erbij: de stadiëring, de scoring en de pins van psgscoring (0.40.1) en YASA
+zijn ongewijzigd.**
+
+- **Vlak stadiëringskanaal op het verslag.** Is het gekozen EEG-, EOG- of kin-EMG-kanaal in meer
+  dan 20 % van de opname vlak, dan staat dat bij de aandachtspunten op pagina 1, met de naam van
+  het kanaal en het aandeel, in vier talen. De stadiëring rekende met zo'n kanaal gewoon door en
+  het verslag zei er niets over; alleen een kanaal dat ONTBRAK werd gemeld. Geldt ook bij een
+  heranalyse na een hypnogramcorrectie, niet bij polygrafie. Het kanaal wordt niet weggelaten en
+  er wordt geen ander kanaal gekozen.
+- **Het oordeel komt uit psgscoring** (`signal_quality_channels`, schaalvrij; dezelfde grens als
+  "poor"). Eén aanvulling: een kanaal dat de hele nacht op één waarde staat en door onze
+  hoogdoorlaat gaat, hield alleen afrondingsruis over en gold daar als "good".
+- **Gemeten op één openbare opname (PSG-IPA), volledige analyse:** EOG halverwege uitgevallen:
+  waak 138 naar 185,5 min, REM 34,5 naar 9 min. Kin-EMG vlak: REM 34,5 naar 60 min, arousal-index
+  53,7 naar 46,7/u. Op 20 ongewijzigde PSG-IPA-bestanden verschijnt de melding niet.
+- **Niet gedekt:** een dood kanaal dat nog ruis van enkele bits draagt, en een vlak extra
+  EEG-kanaal dat alleen voor arousals, spoelen en trage golven dient.
+- **Toetsen:** `tests/test_staging_channel_flat_20261216.py` (37).
+
 # v0.40.10 — 2026-12-14 — productpagina in een nieuwe opmaak, zonder pictogrammen
 
 **Alleen de opmaak van de productpagina (`/about`, en `/` waar de tegels uit staan). De teksten
