@@ -1,4 +1,21 @@
-# v0.40.12 — niet uitgerold — los einde buiten de stadiëring, melding bij een dood kanaal met ruis
+# v0.40.13 — niet uitgerold — los einde ook buiten slaapefficiëntie en artefactaandeel
+
+**Op opnames met een losgekoppeld einde van minstens 5 min stijgt de slaapefficiëntie en daalt het
+artefactaandeel.** Stadia, slaaptijd, WASO, AHI, ODI, arousal- en PLM-index veranderen niet. Zonder
+zo'n einde verandert er niets.
+
+- **TIB, TRT en slaapefficiëntie** gaan over de opname tot het losse einde. Tot 0.40.12 telde dat
+  stuk als waak in bed.
+- **Artefactaandeel:** het einde telt niet mee in het aantal epochs en het percentage. Het masker
+  dat naar de scoring gaat, is hetzelfde gebleven.
+- **Eigen tekst op het verslag**, in vier talen. Een verslag dat met 0.40.12 gemaakt is, houdt zijn
+  oude tekst, want daar telt het einde nog als waak.
+- **Na een hypnogramcorrectie** geldt hetzelfde, ook als het bronbestand weg is. Scoort iemand
+  slaap in het losse einde, dan telt de hele opname.
+- **Onder 5 % van de opname** verschijnt er geen melding, maar het einde telt ook dan niet mee.
+- De opnameduur op het verslag blijft de volledige duur van het bestand.
+
+# v0.40.12 — 2026-12-17 — los einde buiten de stadiëring, melding bij een dood kanaal met ruis
 
 **De stadia veranderen op opnames met een losgekoppeld einde van minstens 5 min.** Zonder zo'n einde
 is de stadiëring identiek. Scoring en pins zijn ongewijzigd.

@@ -30,13 +30,12 @@ EPOCH_S = 30
 #: Een los einde wordt vanaf 5 min weggeknipt; YASA heeft zelf minstens 5 min signaal nodig.
 MIN_TAIL_EPOCHS = 10
 MIN_LIVE_EPOCHS = 10
-#: Vanaf dit aandeel staat het op het verslag: het einde telt als waak en verlaagt de
-#: slaapefficiëntie.
+#: Vanaf dit aandeel staat het op het verslag.
 TAIL_PCT_REPORT = 5.0
 
 _TAIL_MESSAGE = ("De laatste {minutes} min van de opname ({pct} %) geven geen signaal op EEG en EOG, "
-                 "vermoedelijk na het loskoppelen. Dat stuk is niet gestadieerd en telt als waak. "
-                 "De slaapefficiëntie is daardoor lager dan in werkelijkheid.")
+                 "vermoedelijk na het loskoppelen. Dat stuk is niet gestadieerd en telt niet mee in "
+                 "TIB, slaapefficiëntie en artefactaandeel.")
 
 _MESSAGES = {
     "eeg": ("EEG-kanaal {channel} geeft in {pct} % van de gebruikte opnametijd geen signaal (vlak of alleen"
@@ -99,6 +98,37 @@ def dead_tail_info(start: int, n_epochs: int) -> dict:
             "pct": round(100 * n / n_epochs, 1)}
 
 
+def find_dead_tail(raw, eeg_ch, eog_ch, emg_ch=None) -> dict | None:
+    """Omvang van het losse einde van deze opname, of None."""
+    start = dead_tail_start(raw, eeg_ch, eog_ch, emg_ch)
+    if start is None:
+        return None
+    return dead_tail_info(start, int(raw.n_times / float(raw.info["sfreq"]) // EPOCH_S))
+
+
+def used_epochs(hypno, dead_tail: dict | None) -> int:
+    """Aantal epochs waarop slaapefficiëntie en artefactaandeel rusten: de opname zonder los einde.
+
+    Staat er slaap in dat einde (manueel gescoord, of de terugval op N2), dan telt de hele opname.
+    """
+    n = len(hypno)
+    start = (dead_tail or {}).get("start_epoch")
+    if start is None or any(s != "W" for s in hypno[start:]):
+        return n
+    return min(start, n)
+
+
+def tail_warning(info: dict) -> dict:
+    """De melding over het losse einde.
+
+    Een eigen code: onder `recording_dead_tail` (0.40.12) telde het einde nog als waak, en een
+    verslag van toen moet dat blijven zeggen.
+    """
+    params = {"minutes": f"{info['minutes']:.0f}", "pct": f"{info['pct']:.1f}"}
+    return {"code": "recording_dead_tail_excluded", "severity": "info",
+            "message": _TAIL_MESSAGE.format(**params), "params": params}
+
+
 def flat_channel_warnings(raw, eeg_ch, eog_ch, emg_ch) -> list[dict]:
     """`analysis_warnings` over de stadiëringskanalen.
 
@@ -107,14 +137,11 @@ def flat_channel_warnings(raw, eeg_ch, eog_ch, emg_ch) -> list[dict]:
     deze controle houdt de analyse niet tegen.
     """
     warnings: list[dict] = []
-    tail = dead_tail_start(raw, eeg_ch, eog_ch, emg_ch)
-    if tail is not None:
-        info = dead_tail_info(tail, int(raw.n_times / float(raw.info["sfreq"]) // EPOCH_S))
+    info = find_dead_tail(raw, eeg_ch, eog_ch, emg_ch)
+    if info is not None:
         if info["pct"] > TAIL_PCT_REPORT:
-            params = {"minutes": f"{info['minutes']:.0f}", "pct": f"{info['pct']:.1f}"}
-            warnings.append({"code": "recording_dead_tail", "severity": "info",
-                             "message": _TAIL_MESSAGE.format(**params), "params": params})
-        raw = raw.copy().crop(0, tail * EPOCH_S, include_tmax=False)
+            warnings.append(tail_warning(info))
+        raw = raw.copy().crop(0, info["start_epoch"] * EPOCH_S, include_tmax=False)
     for role, channel in (("eeg", eeg_ch), ("eog", eog_ch), ("emg", emg_ch)):
         if not channel or channel not in raw.ch_names:
             continue

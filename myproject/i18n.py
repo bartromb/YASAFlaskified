@@ -2222,6 +2222,12 @@ _PDF_AASM_V3 = {
         "en": "The last {minutes} min of the recording ({pct} %) carry no EEG or EOG signal, probably after the sensors were disconnected. This part was not staged and counts as wake. Sleep efficiency is therefore underestimated.",
         "de": "Die letzten {minutes} min der Aufzeichnung ({pct} %) liefern kein EEG- und EOG-Signal, vermutlich nach dem Abnehmen der Sensoren. Dieser Teil wurde nicht in Stadien eingeteilt und zählt als Wach. Die Schlafeffizienz wird dadurch unterschätzt.",
     },
+    "pdf_warn_dead_tail_excluded": {
+        "nl": "De laatste {minutes} min van de opname ({pct} %) geven geen signaal op EEG en EOG, vermoedelijk na het loskoppelen. Dat stuk is niet gestadieerd en telt niet mee in TIB, slaapefficiëntie en artefactaandeel.",
+        "fr": "Les {minutes} min finales de l'enregistrement ({pct} %) ne donnent aucun signal EEG ni EOG, probablement après le débranchement. Cette partie n'a pas été stadifiée et n'est pas comptée dans le TIB, l'efficacité du sommeil et la fraction d'artefacts.",
+        "en": "The last {minutes} min of the recording ({pct} %) carry no EEG or EOG signal, probably after the sensors were disconnected. This part was not staged and is not counted in TIB, sleep efficiency and artifact fraction.",
+        "de": "Die letzten {minutes} min der Aufzeichnung ({pct} %) liefern kein EEG- und EOG-Signal, vermutlich nach dem Abnehmen der Sensoren. Dieser Teil wurde nicht in Stadien eingeteilt und zählt nicht zu TIB, Schlafeffizienz und Artefaktanteil.",
+    },
     "pdf_warn_eeg_flat": {
         "nl": "EEG-kanaal {channel} geeft in {pct} % van de gebruikte opnametijd geen signaal (vlak of alleen ruis). De slaapstadia rusten op dit kanaal en kunnen onjuist zijn, en daarmee ook de slaaptijd en de indexen per uur slaap. Controleer het hypnogram of kies een ander EEG-kanaal.",
         "fr": "Le canal EEG {channel} ne donne aucun signal pendant {pct} % du temps d'enregistrement utilisé (tracé plat ou bruit seul). Les stades de sommeil reposent sur ce canal et peuvent être erronés, tout comme le temps de sommeil et les index par heure de sommeil. Vérifiez l'hypnogramme ou choisissez un autre canal EEG.",

@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import tasks  # noqa: E402
 import yasa_analysis  # noqa: E402
 from generate_pdf_report import _clinical_flags  # noqa: E402
-from staging_channels import dead_tail_start, flat_channel_warnings  # noqa: E402
+from staging_channels import dead_tail_start, flat_channel_warnings, used_epochs  # noqa: E402
 from test_open_points_20261203 import (  # noqa: E402, F401
     JOB,
     _corrigeer,
@@ -137,7 +137,7 @@ def test_de_zekerheid_blijft_even_lang_en_telt_de_staart_niet_mee():
 
 def test_de_staart_geeft_een_eigen_melding_en_geen_kanaalmeldingen():
     w = flat_channel_warnings(_raw(_staart(_data(), 50)), *NAMEN)
-    assert [x["code"] for x in w] == ["recording_dead_tail"]
+    assert [x["code"] for x in w] == ["recording_dead_tail_excluded"]
     assert w[0]["params"] == {"minutes": "15", "pct": "37.5"}
 
 
@@ -151,7 +151,7 @@ def test_een_dood_kanaal_voor_de_staart_wordt_nog_gemeld():
     d = _staart(_data(), 50)
     d[1, 25 * EP:] = 0
     w = {x["code"]: x["params"] for x in flat_channel_warnings(_raw(d), *NAMEN)}
-    assert set(w) == {"eog_channel_flat", "recording_dead_tail"}
+    assert set(w) == {"eog_channel_flat", "recording_dead_tail_excluded"}
     assert float(w["eog_channel_flat"]["pct"]) == pytest.approx(50, abs=0.5)
 
 
@@ -163,15 +163,138 @@ def test_de_melding_staat_in_elke_taal_op_het_verslag(lang):
     assert lang == "nl" or uit[0] != w[0]["message"]
 
 
-def test_de_worker_meldt_de_staart_ook_na_een_hypnogramcorrectie(werker, monkeypatch):  # noqa: F811
+# ── slaapefficiëntie en artefactaandeel (0.40.13) ───────────────────────────────────────────────
+
+STAART = {"start_epoch": 50, "n_epochs": 30, "minutes": 15.0, "pct": 37.5}
+HYPNO = ["W"] * 10 + ["N2"] * 20 + ["W"] * 2 + ["R"] * 13 + ["W"] * 5 + ["W"] * 30
+
+
+def test_gebruikte_epochs():
+    assert used_epochs(HYPNO, STAART) == 50
+    assert used_epochs(HYPNO, None) == 80 and used_epochs([], STAART) == 0
+    assert used_epochs(HYPNO[:40], STAART) == 40
+    gescoord = HYPNO[:60] + ["N2"] + HYPNO[61:]
+    assert used_epochs(gescoord, STAART) == 80, "slaap in het einde: iemand scoorde het, of de stadiëring viel terug"
+
+
+def test_de_slaapstatistieken_zijn_die_van_de_opname_zonder_los_einde():
+    kort = yasa_analysis.run_sleep_statistics(HYPNO[:50])
+    uit = yasa_analysis.run_sleep_statistics(HYPNO, n_used=50)
+    assert str(uit) == str(kort)
+    vol = yasa_analysis.run_sleep_statistics(HYPNO)["stats"]
+    assert uit["stats"]["TIB"] == uit["stats"]["TRT_min"] == 25 and vol["TIB"] == 40
+    assert uit["stats"]["SE"] == 66.0 and vol["SE"] == 41.25
+    for k in ("TST", "WASO", "SOL", "SPT", "SME", "Lat_REM", "%N2"):
+        assert uit["stats"][k] == vol[k]
+
+
+@pytest.mark.parametrize("methode", ["amplitude", "yasa"])
+def test_het_artefactaandeel_telt_het_einde_niet_mee_maar_het_masker_blijft(methode):
+    d = _staart(_data(), 50)
+    d[0, 5 * EP:6 * EP] *= 100
+    raw = _raw(d)
+    vol = yasa_analysis.run_artifact_detection(raw, NAMEN[:1], method=methode, hypno=HYPNO)
+    uit = yasa_analysis.run_artifact_detection(raw, NAMEN[:1], method=methode, hypno=HYPNO, n_used=50)
+    nummers = [f["epoch"] for f in uit["artifact_epochs"]]
+    assert all(n < 50 for n in nummers)
+    assert methode == "yasa" or nummers == [5]
+    assert uit["summary"]["n_total_epochs"] == 50
+    assert uit["summary"]["n_artifact_epochs"] == len(nummers)
+    assert uit["summary"]["artifact_percent"] == pytest.approx(2 * len(nummers))
+    assert nummers + uit["tail_artifact_epochs"] == [f["epoch"] for f in vol["artifact_epochs"]]
+
+
+def test_zonder_los_einde_verandert_de_artefactdetectie_niet():
+    a = yasa_analysis.run_artifact_detection(_raw(_data()), NAMEN[:1])
+    b = yasa_analysis.run_artifact_detection(_raw(_data()), NAMEN[:1], n_used=80)
+    assert a == b and "tail_artifact_epochs" not in a
+
+
+@pytest.fixture
+def staartwerker(werker, monkeypatch):  # noqa: F811
+    """De echte keten rond een opname van 400 epochs met een los einde van 100."""
     nep = tasks._load_edf
     monkeypatch.setattr(tasks, "_load_edf", lambda pad, nodig, label="EDF": (
-        _raw(_staart(_data(), 50)) if label == "STAGING" else nep(pad, nodig, label=label)))
-    werker["config"](extra_eeg_ch=["C3:A2", "C4:A1"])
-    tasks.run_analysis_job(JOB)
+        _raw(_staart(_data(400), 300)) if label in ("STAGING", "ANALYSE") else nep(pad, nodig, label=label)))
+    monkeypatch.setattr(tasks, "run_sleep_staging", lambda raw, *a, **k: {
+        "success": True, "hypnogram": ["W"] * 80 + ["N2"] * 200 + ["W"] * 120, "confidence": {},
+        "dead_tail": {"start_epoch": 300, "n_epochs": 100, "minutes": 50.0, "pct": 25.0}})
+    monkeypatch.setattr(tasks, "run_full_analysis", yasa_analysis.run_full_analysis)
+    werker["config"](extra_eeg_ch=["C3:A2"])
+    werker["masker"] = []
+    echt = tasks.run_pneumo_analysis
 
-    def _tel():
-        return [w["code"] for w in _resultaat(werker["map"])["analysis_warnings"]].count("recording_dead_tail")
-    assert _tel() == 1
-    _corrigeer(werker, ["W"] * 100 + ["N2"] * 300)
-    assert _tel() == 1
+    def _spion(**k):
+        werker["masker"].append(list(k["artifact_epochs"]))
+        return echt(**k)
+    monkeypatch.setattr(tasks, "run_pneumo_analysis", _spion)
+    return werker
+
+
+def _codes(r):
+    return [w["code"] for w in r["analysis_warnings"]]
+
+
+def test_de_worker_rekent_zonder_het_einde(staartwerker):
+    tasks.run_analysis_job(JOB)
+    r = _resultaat(staartwerker["map"])
+    assert r["sleep_statistics"]["stats"]["TIB"] == 150
+    assert r["artifacts"]["summary"]["n_total_epochs"] == 300
+    assert staartwerker["masker"] == [list(range(300, 400))]
+    assert _codes(r).count("recording_dead_tail_excluded") == 1
+
+
+def test_een_goed_deel_vol_artefact_blokkeert_ook_met_een_ongemarkeerd_einde(staartwerker, monkeypatch):
+    monkeypatch.setattr(tasks, "run_full_analysis", lambda **k: {
+        "sleep_statistics": {"success": True, "stats": {}}, "meta": {},
+        "hypnogram_timeline": {"timeline": []},
+        "artifacts": {"success": True, "artifact_epochs": [{"epoch": i} for i in range(300)]}})
+    tasks.run_analysis_job(JOB)
+    assert "all_epochs_artefact" in _codes(_resultaat(staartwerker["map"]))
+
+
+def test_na_een_correctie_telt_het_einde_ook_niet_mee(staartwerker):
+    tasks.run_analysis_job(JOB)
+    _corrigeer(staartwerker, ["W"] * 100 + ["N2"] * 180 + ["W"] * 120)
+    r = _resultaat(staartwerker["map"])
+    assert r["staging"]["dead_tail"]["start_epoch"] == 300 and len(r["staging"]["hypnogram"]) == 400
+    assert _codes(r).count("recording_dead_tail_excluded") == 1
+    assert r["sleep_statistics"]["stats"]["TIB"] == 150 and r["sleep_statistics"]["stats"]["SE"] == 60
+    assert r["artifacts"]["summary"]["n_total_epochs"] == 300
+    assert set(range(300, 400)) <= set(staartwerker["masker"][-1]), "de scoring houdt hetzelfde masker"
+
+
+def test_wie_in_het_einde_slaap_scoort_krijgt_de_hele_opname(staartwerker):
+    tasks.run_analysis_job(JOB)
+    _corrigeer(staartwerker, ["W"] * 100 + ["N2"] * 300)
+    r = _resultaat(staartwerker["map"])
+    assert "dead_tail" not in r["staging"] and "recording_dead_tail_excluded" not in _codes(r)
+    assert r["sleep_statistics"]["stats"]["TIB"] == 200
+
+
+def test_een_correctie_zonder_bronbestand_rekent_ook_zonder_het_einde(staartwerker, monkeypatch):
+    """De gedeeltelijke weg, op een resultaat van 0.40.12: daar telde het einde nog mee."""
+    tasks.run_analysis_job(JOB)
+    import json
+    import os
+    pad = os.path.join(staartwerker["map"], f"{JOB}_results.json")
+    r = json.load(open(pad))
+    r["staging"]["dead_tail"] = {"start_epoch": 300, "n_epochs": 100, "minutes": 50.0, "pct": 25.0}
+    r["analysis_warnings"] = [{"code": "recording_dead_tail", "severity": "info", "message": "oud",
+                               "params": {"minutes": "50", "pct": "25.0"}}]
+    json.dump(r, open(pad, "w"))
+    monkeypatch.setattr(tasks, "_full_reanalysis_blocker", lambda j: "weg")
+    _corrigeer(staartwerker, ["W"] * 100 + ["N2"] * 180 + ["W"] * 120)
+    r = _resultaat(staartwerker["map"])
+    assert r["sleep_statistics"]["stats"]["TIB"] == 150 and r["sleep_statistics"]["stats"]["SE"] == 60
+    assert "recording_dead_tail_excluded" in _codes(r) and "recording_dead_tail" not in _codes(r)
+
+
+@pytest.mark.parametrize("lang", ["nl", "fr", "en", "de"])
+def test_een_verslag_van_0_40_12_houdt_zijn_eigen_tekst(lang):
+    """Daar telt het einde nog als waak in de slaapefficiëntie; de nieuwe tekst zou onwaar zijn."""
+    p = {"minutes": "15", "pct": "37.5"}
+    oud, nieuw = (_clinical_flags({}, {}, {}, {}, lang=lang, warnings=[
+        {"code": c, "severity": "info", "message": "x", "params": p}])[0]
+        for c in ("recording_dead_tail", "recording_dead_tail_excluded"))
+    assert oud != nieuw and "x" not in (oud, nieuw)

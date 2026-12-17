@@ -33,8 +33,14 @@ from job_store import job_lock, resolve_edf_path, write_json_atomic
 from pneumo_analysis import detect_channels as pneumo_detect_channels
 from pneumo_analysis import run_pneumo_analysis
 from result_shape import normalize_results, report_language
-from staging_channels import flat_channel_warnings
-from yasa_analysis import run_full_analysis, run_sleep_staging
+from staging_channels import (
+    TAIL_PCT_REPORT,
+    find_dead_tail,
+    flat_channel_warnings,
+    tail_warning,
+    used_epochs,
+)
+from yasa_analysis import run_full_analysis, run_sleep_staging, run_sleep_statistics
 
 logger = logging.getLogger("yasaflaskified.worker")
 logging.basicConfig(
@@ -402,6 +408,8 @@ def run_analysis_job(job_id: str, correction: dict | None = None) -> dict:
         _flat_warnings = flat_channel_warnings(raw_staging, eeg_ch, eog_ch, emg_ch)
         staging_result = dict(_vorig.get("staging") or {"success": True})
         hypno = _manual_staging(staging_result, _vorig, _hypno_manueel, correction)
+        # Opnieuw zoeken: een uitslag van vóór 0.40.12 kent het losse einde niet.
+        staging_result["dead_tail"] = find_dead_tail(raw_staging, eeg_ch, eog_ch, emg_ch)
         staging_ok = True
         logger.info("[task] Manueel hypnogram van %s (%s epochs gewijzigd): %s",
                     staging_result["manual_scorer"], staging_result["n_corrections"],
@@ -434,6 +442,14 @@ def run_analysis_job(job_id: str, correction: dict | None = None) -> dict:
             hypno    = ["N2"] * n_epochs
             staging_result["hypnogram"] = hypno
             staging_result["fallback"]  = True
+
+    _tail = staging_result.get("dead_tail")
+    if not _tail or used_epochs(hypno, _tail) == len(hypno):
+        # Geen los einde, of er staat slaap in: dan telt de hele opname en vervalt de melding.
+        staging_result.pop("dead_tail", None)
+        _tail = None
+        _flat_warnings = [w for w in _flat_warnings
+                          if w["code"] != "recording_dead_tail_excluded"]
 
     # ── Stap 3: Analyse-raw laden (alle EEG kanalen) ──────────
     _set_progress(job_id, 4, 10, "EEG-kanalen laden voor analyse...")
@@ -490,6 +506,7 @@ def run_analysis_job(job_id: str, correction: dict | None = None) -> dict:
             all_eeg_channels = extra_eeg,
             recording_start  = recording_start,
             prefetched_hypno = hypno,
+            dead_tail        = _tail,
         )
         # Gebruik het reeds berekende staging-resultaat
         yasa_results["staging"] = staging_result
@@ -586,7 +603,9 @@ def run_analysis_job(job_id: str, correction: dict | None = None) -> dict:
     art_epochs = []
     art_data = yasa_results.get("artifacts", {})
     if art_data.get("success"):
-        art_epochs = [e["epoch"] for e in art_data.get("artifact_epochs", [])]
+        # Voor de scoring ook wat in het losse einde gemarkeerd is.
+        art_epochs = [*(e["epoch"] for e in art_data.get("artifact_epochs", [])),
+                      *art_data.get("tail_artifact_epochs", [])]
 
     # v0.8.11 FIX 4: Clipping-detectie → artefact-masker terugkoppeling
     # Ref: Gemini review — "Epochs with saturated signals should be masked
@@ -701,8 +720,8 @@ def run_analysis_job(job_id: str, correction: dict | None = None) -> dict:
     #     in plaats van als voetnoot: op de opname die dit aan het licht
     #     bracht stond 100% artefact ergens onderaan het rapport terwijl de
     #     kop "Ernstig SAS" meldde.
-    _n_ep = len(hypno) or 1
-    _art_frac = len(set(art_epochs)) / _n_ep
+    _n_ep = used_epochs(hypno, _tail) or 1
+    _art_frac = len({e for e in art_epochs if e < _n_ep}) / _n_ep
     if _art_frac >= 1.0:
         logger.error("[task] ALLE %d epochs als artefact gemarkeerd — de "
                      "indices zijn niet berekenbaar. Kanaalkeuze controleren.",
@@ -1201,7 +1220,7 @@ def regenerate_with_corrections(job_id: str) -> dict:
     """
     Herbereken slaapstatistieken en rapporten na manueel gecorrigeerd hypnogram.
     1. Laad corrections.json (manueel hypnogram)
-    2. Herbereken YASA sleep_statistics
+    2. Herbereken de slaapstatistieken
     3. Overschrijf results.json
     4. Regenereer PDF, Excel, PSG
     """
@@ -1242,20 +1261,17 @@ def regenerate_with_corrections(job_id: str) -> dict:
 
     _set_progress(job_id, 2, 6, "Slaapstatistieken herberekenen...")
 
-    import yasa
+    _tail = (results.get("staging") or {}).get("dead_tail")
+    _n_used = used_epochs(hypno_str, _tail)
     try:
         if results.get("is_polygraphy"):
             # Het polygrafie-hypnogram is een analysevenster, geen staging: er vallen geen
             # slaapstatistieken uit te berekenen.
             raise ValueError("polygrafie — geen slaapstatistieken")
-        hypno_int = yasa.hypno_str_to_int(hypno_str)
-        sf_hyp    = 1 / 30
-        new_stats = yasa.sleep_statistics(hypno_int, sf_hyp=sf_hyp)
-        results["sleep_statistics"] = {
-            "success": True,
-            "stats": {k: (float(v) if v is not None else None)
-                      for k, v in new_stats.items()},
-        }
+        _stats = run_sleep_statistics(hypno_str, n_used=_n_used)
+        if not _stats["success"]:
+            raise ValueError(_stats["error"])
+        results["sleep_statistics"] = _stats
     except Exception as e:
         logger.error("Herberekening sleep_statistics mislukt: %s", e)
 
@@ -1277,7 +1293,10 @@ def regenerate_with_corrections(job_id: str) -> dict:
     # De ademhalingsanalyse is niet opnieuw gedraaid. Dat hoort op het verslag te staan: de
     # nieuwe TST staat anders naast een AHI die door de oude slaaptijd gedeeld is.
     _code = "hypnogram_manually_corrected"
-    _w = [w for w in (results.get("analysis_warnings") or []) if w.get("code") != _code]
+    _w = [w for w in (results.get("analysis_warnings") or [])
+          if w.get("code") not in (_code, "recording_dead_tail", "recording_dead_tail_excluded")]
+    if _tail and _n_used < len(hypno_str) and _tail["pct"] > TAIL_PCT_REPORT:
+        _w.append(tail_warning(_tail))
     _w.append({
         "code": _code, "severity": "warning",
         "message": (
