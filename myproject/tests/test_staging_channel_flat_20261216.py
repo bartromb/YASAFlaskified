@@ -77,6 +77,31 @@ def test_een_kanaal_op_de_rail_blijft_vlak_na_de_hoogdoorlaat():
     assert _codes(raw) == ["eog_channel_flat"]
 
 
+@pytest.mark.parametrize("rol,lsb_uv", [("eeg", 0.04), ("eeg", 1.0), ("eog", 0.04), ("eog", 1.0),
+                                         ("emg", 0.04)])
+@pytest.mark.parametrize("deel", [0.5, 1.0])
+def test_een_dood_kanaal_met_bitruis_wordt_gemeld(rol, lsb_uv, deel):
+    """Een los kanaal is zelden exact nul: de laatste bit flikkert. Op vijf PSG-IPA-nachten deed
+    een dood EOG met zulke ruis evenveel kwaad als een vlak EOG (85 naar 60 % overeenkomst)."""
+    d = _data()
+    i = int(d.shape[1] * (1 - deel))
+    d[ROL[rol], i:] = np.random.default_rng(1).integers(0, 2, d.shape[1] - i) * lsb_uv * 1e-6
+    w = flat_channel_warnings(_raw(d), *NAMEN)
+    assert [x["code"] for x in w] == [f"{rol}_channel_flat"]
+    assert float(w[0]["params"]["pct"]) == pytest.approx(100 * deel, abs=0.5)
+
+
+def test_de_stilste_levende_kanalen_blijven_stil():
+    """De laagste waarden uit de ijking (20 PSG-IPA-bestanden en de YASA-voorbeeldnacht): EEG en
+    EOG 2,7 uV, kin-EMG 0,13 uV per venster van 2 s. Een grens van 1 uV op het EMG keurt een gezond
+    kin-EMG af."""
+    d = _data()
+    d[0] *= 2.8 / 20
+    d[1] *= 2.7 / 30
+    d[2] *= 0.14 / 0.4
+    assert _codes(_raw(d)) == []
+
+
 def test_een_ontbrekend_kanaal_is_een_andere_melding():
     assert _codes(_raw(_data()[:1], NAMEN[:1])) == []
     assert _codes(_raw(_data()), ["C3:A2", None, ""]) == []

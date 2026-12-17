@@ -18,6 +18,7 @@ from datetime import datetime, timedelta
 import mne
 import numpy as np
 import yasa
+from staging_channels import EPOCH_S, dead_tail_info, dead_tail_start
 
 logger = logging.getLogger("yasaflaskified")
 
@@ -152,6 +153,18 @@ def run_sleep_staging(raw: mne.io.BaseRaw,
         if ch_types:
             raw_stag.set_channel_types(ch_types)
 
+        # Een losgekoppeld einde blijft buiten YASA: die schaalt over de hele opname, dus zo'n stuk
+        # verschuift ook de stadia van het deel met signaal. In het hypnogram komt het terug als
+        # waak, zodat elke epoch op zijn plaats in de opname blijft.
+        n_total = int(raw_stag.n_times / raw_stag.info["sfreq"] // EPOCH_S)
+        tail = dead_tail_start(raw_stag, eeg_ch, eog_ch, emg_ch)
+        if tail is not None:
+            raw_stag.crop(0, tail * EPOCH_S, include_tmax=False)
+            info = dead_tail_info(tail, n_total)
+            result["dead_tail"] = info
+            logger.info("Los einde van %.1f min (%.1f %%) buiten de stadiëring gehouden",
+                        info["minutes"], info["pct"])
+
         logger.info("SleepStaging starten: EEG=%s EOG=%s EMG=%s", eeg_ch, eog_ch, emg_ch)
         sls   = yasa.SleepStaging(raw_stag,
                                    eeg_name=eeg_ch,
@@ -166,7 +179,12 @@ def run_sleep_staging(raw: mne.io.BaseRaw,
                     len(hypno_list), dict(Counter(hypno_list)))
 
         # Confidence scores
-        result["confidence"] = _get_confidence(sls)
+        confidence = _get_confidence(sls)
+        if tail is not None:
+            n_pad = n_total - len(hypno_list)
+            hypno_list += ["W"] * n_pad
+            confidence = {k: v + [None] * n_pad for k, v in confidence.items()}
+        result["confidence"] = confidence
 
         result["hypnogram"] = hypno_list
         result["n_epochs"]  = len(hypno_list)

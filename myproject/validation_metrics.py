@@ -211,7 +211,12 @@ def compute_confidence_review_stats(hypnogram, confidence, threshold=0.70):
     low_epochs = []
     per_stage = Counter()
 
+    n_assessed = 0
     for i in range(n):
+        # None: niet gestadieerd (losgekoppeld einde), dus ook niets om na te kijken.
+        if any(i < len(p) and p[i] is None for p in confidence.values()):
+            continue
+        n_assessed += 1
         max_prob = 0
         for stage_name in stages_in_conf:
             probs = confidence[stage_name]
@@ -222,9 +227,9 @@ def compute_confidence_review_stats(hypnogram, confidence, threshold=0.70):
             per_stage[hypnogram[i]] += 1
 
     return {
-        "n_epochs":           n,
+        "n_epochs":           n_assessed,
         "n_low_confidence":   len(low_epochs),
-        "pct_low_confidence": round(len(low_epochs) / n * 100, 1) if n > 0 else 0,
+        "pct_low_confidence": round(len(low_epochs) / n_assessed * 100, 1) if n_assessed > 0 else 0,
         "low_conf_epochs":    low_epochs,
         "per_stage_low":      dict(per_stage),
         "threshold":          threshold,

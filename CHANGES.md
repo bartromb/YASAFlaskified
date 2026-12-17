@@ -1,3 +1,33 @@
+# v0.40.12 — niet uitgerold — los einde buiten de stadiëring, melding bij een dood kanaal met ruis
+
+**De stadia veranderen op opnames met een losgekoppeld einde van minstens 5 min.** Zonder zo'n einde
+is de stadiëring identiek. Scoring en pins zijn ongewijzigd.
+
+- **Los einde niet meer gestadieerd.** Na het loskoppelen loopt de recorder vaak door. YASA schaalt
+  zijn kenmerken over de hele opname, dus zo'n stuk verschoof ook de stadia van het deel met
+  signaal. Op vijf PSG-IPA-nachten met een kunstmatig vlak einde, tegen twaalf scoorders: einde van
+  10 % 83,0 %, 20 % 81,8 %, 50 % 71,0 % overeenkomst; met het knippen telkens 85,1 %, gelijk aan de
+  opname zonder los einde.
+- **Regel:** de epochs na de laatste epoch met signaal op EEG of EOG, vanaf 5 min. Uitval in het
+  midden of aan het begin, of op één kanaal, wordt niet weggeknipt.
+- **Het hypnogram houdt zijn lengte.** Het einde telt als waak (`staging.dead_tail` geeft de plaats
+  en de duur) en krijgt geen zekerheidscijfer. De slaapefficiëntie rekent dus nog met de hele
+  opnametijd; het verslag meldt dat vanaf 5 % van de opname, in vier talen.
+- **Kanaalmeldingen gaan over de gebruikte opnametijd,** dus zonder het losse einde.
+
+- **Dood kanaal met ruis.** Een los kanaal is vaak niet exact vlak: de laatste bit flikkert. De
+  stadiëring lijdt daar evenveel onder (vijf PSG-IPA-nachten tegen twaalf scoorders, YASA 0.8.1:
+  85 % overeenkomst normaal, 60 % met een vlak EOG, 60 % met een dood EOG met bitruis), en 0.40.11
+  meldde het niet. Nu telt een venster van 2 s ook als zonder signaal onder 1 µV (EEG, EOG) of
+  0,1 µV (kin-EMG) standaarddeviatie. De melding komt nog altijd boven 20 % van de opname.
+- **De grenzen zijn geijkt** op 20 PSG-IPA-bestanden en de YASA-voorbeeldnacht. De stilste 0,1 %
+  van de vensters op levende kanalen: EEG 2,9 µV, EOG 2,7 µV, kin-EMG 0,13 µV. Eén grens voor alles
+  kan niet: een gezond kin-EMG had een mediaan van 0,45 µV.
+- **Tekst:** "geen signaal (vlak of alleen ruis)" in plaats van "vlak", in vier talen.
+- **Niet gedekt:** een los kanaal dat netbrom of beweging oppikt, een kin-EMG met bitruis bij een
+  grove bitstap (1 µV; niet te onderscheiden van een rustig kin-EMG), en een extra EEG-kanaal dat
+  alleen voor arousals, spoelen en trage golven dient.
+
 # v0.40.11 — 2026-12-16 — melding bij een vlak EEG, EOG of kin-EMG
 
 **Alleen een melding erbij: de stadiëring, de scoring en de pins van psgscoring (0.40.1) en YASA

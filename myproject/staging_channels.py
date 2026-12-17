@@ -1,10 +1,12 @@
-"""Vlakke stadiëringskanalen melden.
+"""Stadiëringskanalen zonder signaal melden: vlak, of dood met alleen ruis.
 
-De slaapstadiëring rekent met een vlak EEG, EOG of kin-EMG gewoon door en geeft een hypnogram
-terug dat er normaal uitziet. Deze module meldt het; aan de stadiëring zelf verandert niets.
+De slaapstadiëring rekent met een dood EEG, EOG of kin-EMG gewoon door en geeft een hypnogram
+terug dat er normaal uitziet. Deze module meldt het, en zoekt het losgekoppelde einde dat
+`yasa_analysis.run_sleep_staging` buiten de stadiëring houdt.
 
-Het oordeel komt uit psgscoring (schaalvrij, grens 20 % = "poor"). Niet uit `signal_quality.py`:
-die noemt een kanaal "LOC" en een rustig kin-EMG onbruikbaar.
+Vlak komt uit psgscoring (schaalvrij, grens 20 % = "poor"). Een dood kanaal met ruis ziet dat
+niet: op zijn eigen schaal is ruis een gewoon signaal. Daarvoor geldt een grens in µV. Niet uit
+`signal_quality.py`: die noemt een kanaal "LOC" en een rustig kin-EMG onbruikbaar.
 """
 import logging
 
@@ -15,40 +17,104 @@ logger = logging.getLogger("yasaflaskified.staging_channels")
 #: Boven dit aandeel van de opname is het kanaal "poor" in psgscoring.
 FLAT_PCT_MAX = 20.0
 
-#: Geen signaal, alleen afrondingsruis (0,001 µV). psgscoring legt zijn grens op een fractie van
-#: de eigen schaal van het kanaal; van een constante waarde laat onze hoogdoorlaat ruis van
-#: 1e-14 µV over, en die lijkt op die schaal een gewoon signaal.
-NUMERIC_FLOOR_V = 1e-9
+#: Standaarddeviatie per venster van 2 s waaronder een kanaal geen signaal draagt, in volt.
+#: Geijkt op 16-12-2026 op 20 PSG-IPA-bestanden en de YASA-voorbeeldnacht. De stilste 0,1 % van de
+#: vensters op levende kanalen: EEG 2,9 µV, EOG 2,7 µV, kin-EMG 0,13 µV (mediaan daar 0,45 µV).
+#: Een flikkerende laatste bit geeft de helft van de bitstap: 0,5 µV bij een bitstap van 1 µV.
+#: Het kin-EMG heeft daarom een eigen, lagere grens; daar is bitruis van 1 µV niet van een gezond,
+#: rustig signaal te onderscheiden en blijft ze ongemeld.
+#: YASA rekent in µV, dus een kanaal dat door een verkeerde eenheid veel te klein is, hoort hier ook.
+SIGNAL_FLOOR_V = {"eeg": 1e-6, "eog": 1e-6, "emg": 1e-7}
+
+EPOCH_S = 30
+#: Een los einde wordt vanaf 5 min weggeknipt; YASA heeft zelf minstens 5 min signaal nodig.
+MIN_TAIL_EPOCHS = 10
+MIN_LIVE_EPOCHS = 10
+#: Vanaf dit aandeel staat het op het verslag: het einde telt als waak en verlaagt de
+#: slaapefficiëntie.
+TAIL_PCT_REPORT = 5.0
+
+_TAIL_MESSAGE = ("De laatste {minutes} min van de opname ({pct} %) geven geen signaal op EEG en EOG, "
+                 "vermoedelijk na het loskoppelen. Dat stuk is niet gestadieerd en telt als waak. "
+                 "De slaapefficiëntie is daardoor lager dan in werkelijkheid.")
 
 _MESSAGES = {
-    "eeg": ("EEG-kanaal {channel} is vlak in {pct} % van de opname. De slaapstadia rusten op dit "
-            "kanaal en kunnen onjuist zijn, en daarmee ook de slaaptijd en de indexen per uur "
-            "slaap. Controleer het hypnogram of kies een ander EEG-kanaal."),
-    "eog": ("EOG-kanaal {channel} is vlak in {pct} % van de opname. De slaapstadia, vooral waak en "
-            "REM, en de arousals kunnen daardoor onjuist zijn. Controleer het hypnogram of kies "
-            "een ander EOG-kanaal."),
-    "emg": ("Kin-EMG-kanaal {channel} is vlak in {pct} % van de opname. De slaapstadia, vooral "
-            "REM, en de arousals kunnen daardoor onjuist zijn. Controleer het hypnogram of kies "
-            "een ander kin-EMG-kanaal."),
+    "eeg": ("EEG-kanaal {channel} geeft in {pct} % van de gebruikte opnametijd geen signaal (vlak of alleen"
+            " ruis). De slaapstadia rusten op dit kanaal en kunnen onjuist zijn, en daarmee "
+            "ook de slaaptijd en de indexen per uur slaap. Controleer het hypnogram of kies "
+            "een ander EEG-kanaal."),
+    "eog": ("EOG-kanaal {channel} geeft in {pct} % van de gebruikte opnametijd geen signaal (vlak of alleen"
+            " ruis). De slaapstadia, vooral waak en REM, en de arousals kunnen daardoor "
+            "onjuist zijn. Controleer het hypnogram of kies een ander EOG-kanaal."),
+    "emg": ("Kin-EMG-kanaal {channel} geeft in {pct} % van de gebruikte opnametijd geen signaal (vlak of "
+            "alleen ruis). De slaapstadia, vooral REM, en de arousals kunnen daardoor onjuist"
+            " zijn. Controleer het hypnogram of kies een ander kin-EMG-kanaal."),
 }
 
 
-def _numerically_flat_pct(x: np.ndarray, sf: float) -> float:
-    """Aandeel vensters van 2 s zonder enig signaal."""
+def _dead_windows(x: np.ndarray, sf: float, floor_v: float) -> np.ndarray:
+    """Per venster van 2 s: minder signaal dan `floor_v`?"""
     win = max(int(2 * sf), 2)
     n = len(x) // win
-    if n == 0:
-        return 0.0
-    return 100.0 * float(np.mean(x[:n * win].reshape(n, win).std(axis=1) < NUMERIC_FLOOR_V))
+    return x[:n * win].reshape(n, win).std(axis=1) < floor_v
+
+
+def dead_tail_start(raw, eeg_ch, eog_ch, emg_ch=None) -> int | None:
+    """Eerste epoch van een einde zonder signaal op EEG én EOG, of None.
+
+    Na het loskoppelen loopt de recorder vaak door. YASA schaalt zijn kenmerken over de hele
+    opname, dus zo'n stuk verschuift ook de stadia van het deel met signaal. Het kin-EMG telt niet
+    mee: bitruis is daar niet altijd van een rustig signaal te onderscheiden. Leeft het EEG of het
+    EOG nog, dan is er niets weg te knippen maar een kanaal te controleren.
+    """
+    try:
+        sf = float(raw.info["sfreq"])
+        n_epochs = int(raw.n_times / sf // EPOCH_S)
+        dead = np.ones(n_epochs, dtype=bool)
+        for role, channel in (("eeg", eeg_ch), ("eog", eog_ch)):
+            if not channel or channel not in raw.ch_names:
+                if role == "eeg":
+                    return None
+                continue
+            w = _dead_windows(raw.get_data(picks=[channel])[0], sf, SIGNAL_FLOOR_V[role])
+            per = EPOCH_S // 2
+            w = np.pad(w, (0, max(0, n_epochs * per - w.size)), constant_values=True)
+            dead &= w[:n_epochs * per].reshape(n_epochs, per).mean(axis=1) > 0.5
+    except Exception as e:  # noqa: BLE001 — zonder dit oordeel stadieert YASA de hele opname
+        logger.warning("Zoeken naar een los einde mislukt: %s: %s", type(e).__name__, e)
+        return None
+    live = np.flatnonzero(~dead)
+    if live.size == 0:
+        return None
+    start = int(live[-1]) + 1
+    if start < MIN_LIVE_EPOCHS or n_epochs - start < MIN_TAIL_EPOCHS:
+        return None
+    return start
+
+
+def dead_tail_info(start: int, n_epochs: int) -> dict:
+    """Omvang van het losse einde, voor het resultaat en de melding."""
+    n = n_epochs - start
+    return {"start_epoch": start, "n_epochs": n, "minutes": n * EPOCH_S / 60,
+            "pct": round(100 * n / n_epochs, 1)}
 
 
 def flat_channel_warnings(raw, eeg_ch, eog_ch, emg_ch) -> list[dict]:
-    """`analysis_warnings` voor elk gekozen kanaal dat meer dan 20 % van de opname vlak is.
+    """`analysis_warnings` over de stadiëringskanalen.
 
-    Een ontbrekend kanaal hoort bij `tasks._validate_channels`. Een fout in deze controle houdt
-    de analyse niet tegen.
+    Eén melding per kanaal dat meer dan 20 % van de gebruikte tijd geen signaal geeft, en één voor
+    een weggeknipt einde. Een ontbrekend kanaal hoort bij `tasks._validate_channels`. Een fout in
+    deze controle houdt de analyse niet tegen.
     """
     warnings: list[dict] = []
+    tail = dead_tail_start(raw, eeg_ch, eog_ch, emg_ch)
+    if tail is not None:
+        info = dead_tail_info(tail, int(raw.n_times / float(raw.info["sfreq"]) // EPOCH_S))
+        if info["pct"] > TAIL_PCT_REPORT:
+            params = {"minutes": f"{info['minutes']:.0f}", "pct": f"{info['pct']:.1f}"}
+            warnings.append({"code": "recording_dead_tail", "severity": "info",
+                             "message": _TAIL_MESSAGE.format(**params), "params": params})
+        raw = raw.copy().crop(0, tail * EPOCH_S, include_tmax=False)
     for role, channel in (("eeg", eeg_ch), ("eog", eog_ch), ("emg", emg_ch)):
         if not channel or channel not in raw.ch_names:
             continue
@@ -56,8 +122,9 @@ def flat_channel_warnings(raw, eeg_ch, eog_ch, emg_ch) -> list[dict]:
             from psgscoring.signal_quality_channels import assess_signal_quality
             quality = assess_signal_quality(raw, {role: channel})["channels"][role]
             pct = max(float(quality["flat_pct"]),
-                      _numerically_flat_pct(raw.get_data(picks=[channel])[0],
-                                            float(raw.info["sfreq"])))
+                      100.0 * float(np.mean(_dead_windows(
+                          raw.get_data(picks=[channel])[0], float(raw.info["sfreq"]),
+                          SIGNAL_FLOOR_V[role]))))
         except Exception as e:  # noqa: BLE001 — een controle mag de analyse niet stoppen
             logger.warning("Vlakheidscontrole van %s (%s) mislukt: %s: %s",
                            channel, role, type(e).__name__, e)
@@ -65,7 +132,7 @@ def flat_channel_warnings(raw, eeg_ch, eog_ch, emg_ch) -> list[dict]:
         if pct <= FLAT_PCT_MAX:
             continue
         params = {"channel": str(channel), "pct": f"{pct:.1f}"}
-        logger.warning("%s-kanaal %s is vlak in %s %% van de opname",
+        logger.warning("%s-kanaal %s geeft in %s %% van de gebruikte opnametijd geen signaal",
                        role.upper(), channel, params["pct"])
         warnings.append({"code": f"{role}_channel_flat", "severity": "warning",
                          "message": _MESSAGES[role].format(**params), "params": params})

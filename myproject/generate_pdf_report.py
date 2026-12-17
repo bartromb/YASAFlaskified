@@ -838,6 +838,7 @@ def _is_central_dominant(rsum):
 _WARNING_KEYS = {
     "emg_channel_missing": "pdf_warn_emg_missing",
     "eog_channel_missing": "pdf_warn_eog_missing",
+    "recording_dead_tail": "pdf_warn_dead_tail",
     "eeg_channel_flat": "pdf_warn_eeg_flat",
     "eog_channel_flat": "pdf_warn_eog_flat",
     "emg_channel_flat": "pdf_warn_emg_flat",
