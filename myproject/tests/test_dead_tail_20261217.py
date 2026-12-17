@@ -177,55 +177,21 @@ def test_gebruikte_epochs():
     assert used_epochs(gescoord, STAART) == 80, "slaap in het einde: iemand scoorde het, of de stadiëring viel terug"
 
 
-def test_de_slaapstatistieken_zijn_die_van_de_opname_zonder_los_einde():
-    kort = yasa_analysis.run_sleep_statistics(HYPNO[:50])
-    uit = yasa_analysis.run_sleep_statistics(HYPNO, n_used=50)
-    assert str(uit) == str(kort)
-    vol = yasa_analysis.run_sleep_statistics(HYPNO)["stats"]
-    assert uit["stats"]["TIB"] == uit["stats"]["TRT_min"] == 25 and vol["TIB"] == 40
-    assert uit["stats"]["SE"] == 66.0 and vol["SE"] == 41.25
-    for k in ("TST", "WASO", "SOL", "SPT", "SME", "Lat_REM", "%N2"):
-        assert uit["stats"][k] == vol[k]
-
-
-@pytest.mark.parametrize("methode", ["amplitude", "yasa"])
-def test_het_artefactaandeel_telt_het_einde_niet_mee_maar_het_masker_blijft(methode):
-    d = _staart(_data(), 50)
-    d[0, 5 * EP:6 * EP] *= 100
-    raw = _raw(d)
-    vol = yasa_analysis.run_artifact_detection(raw, NAMEN[:1], method=methode, hypno=HYPNO)
-    uit = yasa_analysis.run_artifact_detection(raw, NAMEN[:1], method=methode, hypno=HYPNO, n_used=50)
-    nummers = [f["epoch"] for f in uit["artifact_epochs"]]
-    assert all(n < 50 for n in nummers)
-    assert methode == "yasa" or nummers == [5]
-    assert uit["summary"]["n_total_epochs"] == 50
-    assert uit["summary"]["n_artifact_epochs"] == len(nummers)
-    assert uit["summary"]["artifact_percent"] == pytest.approx(2 * len(nummers))
-    assert nummers + uit["tail_artifact_epochs"] == [f["epoch"] for f in vol["artifact_epochs"]]
-
-
-def test_zonder_los_einde_verandert_de_artefactdetectie_niet():
-    a = yasa_analysis.run_artifact_detection(_raw(_data()), NAMEN[:1])
-    b = yasa_analysis.run_artifact_detection(_raw(_data()), NAMEN[:1], n_used=80)
-    assert a == b and "tail_artifact_epochs" not in a
-
-
 @pytest.fixture
 def staartwerker(werker, monkeypatch):  # noqa: F811
     """De echte keten rond een opname van 400 epochs met een los einde van 100."""
-    nep = tasks._load_edf
-    monkeypatch.setattr(tasks, "_load_edf", lambda pad, nodig, label="EDF": (
-        _raw(_staart(_data(400), 300)) if label in ("STAGING", "ANALYSE") else nep(pad, nodig, label=label)))
+    monkeypatch.setattr(tasks, "_load_edf", lambda pad, nodig, label="EDF": _raw(_staart(_data(400), 300)))
     monkeypatch.setattr(tasks, "run_sleep_staging", lambda raw, *a, **k: {
         "success": True, "hypnogram": ["W"] * 80 + ["N2"] * 200 + ["W"] * 120, "confidence": {},
         "dead_tail": {"start_epoch": 300, "n_epochs": 100, "minutes": 50.0, "pct": 25.0}})
     monkeypatch.setattr(tasks, "run_full_analysis", yasa_analysis.run_full_analysis)
     werker["config"](extra_eeg_ch=["C3:A2"])
-    werker["masker"] = []
+    werker["pneumo"] = []
     echt = tasks.run_pneumo_analysis
 
     def _spion(**k):
-        werker["masker"].append(list(k["artifact_epochs"]))
+        werker["pneumo"].append({"epochs": k["raw"].n_times / EP, "hypno": list(k["hypno"]),
+                                 "masker": list(k["artifact_epochs"])})
         return echt(**k)
     monkeypatch.setattr(tasks, "run_pneumo_analysis", _spion)
     return werker
@@ -235,22 +201,55 @@ def _codes(r):
     return [w["code"] for w in r["analysis_warnings"]]
 
 
-def test_de_worker_rekent_zonder_het_einde(staartwerker):
+def test_alle_analyses_zien_de_opname_tot_het_losse_einde(staartwerker, monkeypatch):
+    """Ook de ademhaling: psgscoring toetst een apneu aan de mediaan over de hele opname. Op een
+    PSG-IPA-nacht maakte een dood einde van 40 % van een AHI van 59,6 er 10,1."""
+    kwaliteit = []
+    monkeypatch.setattr(tasks, "_signal_quality_report", lambda raw: kwaliteit.append(raw.n_times / EP) or {})
     tasks.run_analysis_job(JOB)
     r = _resultaat(staartwerker["map"])
-    assert r["sleep_statistics"]["stats"]["TIB"] == 150
-    assert r["artifacts"]["summary"]["n_total_epochs"] == 300
-    assert staartwerker["masker"] == [list(range(300, 400))]
+    assert staartwerker["pneumo"] == [{"epochs": 300, "hypno": ["W"] * 80 + ["N2"] * 200 + ["W"] * 20,
+                                       "masker": []}]
+    assert kwaliteit == [300]
+    st = r["sleep_statistics"]["stats"]
+    assert (st["TIB"], st["TRT_min"], st["TST"], st["SE"]) == (150, 150, 100, 66.67)
+    assert r["artifacts"]["summary"] == {"n_total_epochs": 300, "n_artifact_epochs": 0, "artifact_percent": 0}
     assert _codes(r).count("recording_dead_tail_excluded") == 1
 
 
-def test_een_goed_deel_vol_artefact_blokkeert_ook_met_een_ongemarkeerd_einde(staartwerker, monkeypatch):
-    monkeypatch.setattr(tasks, "run_full_analysis", lambda **k: {
-        "sleep_statistics": {"success": True, "stats": {}}, "meta": {},
-        "hypnogram_timeline": {"timeline": []},
-        "artifacts": {"success": True, "artifact_epochs": [{"epoch": i} for i in range(300)]}})
+def test_het_hypnogram_de_tijdlijn_en_de_opnameduur_blijven_volledig(staartwerker):
     tasks.run_analysis_job(JOB)
-    assert "all_epochs_artefact" in _codes(_resultaat(staartwerker["map"]))
+    r = _resultaat(staartwerker["map"])
+    assert len(r["staging"]["hypnogram"]) == len(r["hypnogram_timeline"]["timeline"]) == 400
+    assert r["meta"]["duration_min"] == pytest.approx(200, abs=0.01)
+
+
+def test_zonder_los_einde_wordt_er_niet_geknipt(staartwerker, monkeypatch):
+    monkeypatch.setattr(tasks, "_load_edf", lambda pad, nodig, label="EDF": _raw(_data(400, 500)))
+    monkeypatch.setattr(tasks, "run_sleep_staging", lambda raw, *a, **k: {
+        "success": True, "hypnogram": ["W"] * 80 + ["N2"] * 320, "confidence": {}})
+    tasks.run_analysis_job(JOB)
+    assert staartwerker["pneumo"][0]["epochs"] == pytest.approx(400 + 500 / EP)
+    assert len(staartwerker["pneumo"][0]["hypno"]) == 400
+
+
+def test_mislukt_de_stadiering_dan_telt_de_terugval_alleen_het_goede_deel(staartwerker, monkeypatch):
+    monkeypatch.setattr(tasks, "run_sleep_staging", lambda raw, *a, **k: {
+        "success": False, "hypnogram": [], "error": "stuk",
+        "dead_tail": {"start_epoch": 300, "n_epochs": 100, "minutes": 50.0, "pct": 25.0}})
+    tasks.run_analysis_job(JOB)
+    assert staartwerker["pneumo"][0]["hypno"] == ["N2"] * 300
+    r = _resultaat(staartwerker["map"])
+    assert r["staging"]["fallback"] and r["staging"]["hypnogram"] == ["N2"] * 300 + ["W"] * 100
+
+
+def test_de_profielvergelijking_rekent_op_hetzelfde_stuk():
+    raw = _raw(_data(80, 500))
+    tasks._crop_epochs(raw, 80)
+    assert raw.n_times == 80 * EP + 500, "een onvolledige laatste epoch is geen los einde"
+    tasks._crop_epochs(raw, 50)
+    tasks._crop_epochs(raw, 50)
+    assert raw.n_times == 50 * EP
 
 
 def test_na_een_correctie_telt_het_einde_ook_niet_mee(staartwerker):
@@ -261,7 +260,7 @@ def test_na_een_correctie_telt_het_einde_ook_niet_mee(staartwerker):
     assert _codes(r).count("recording_dead_tail_excluded") == 1
     assert r["sleep_statistics"]["stats"]["TIB"] == 150 and r["sleep_statistics"]["stats"]["SE"] == 60
     assert r["artifacts"]["summary"]["n_total_epochs"] == 300
-    assert set(range(300, 400)) <= set(staartwerker["masker"][-1]), "de scoring houdt hetzelfde masker"
+    assert staartwerker["pneumo"][-1]["epochs"] == 300 and len(staartwerker["pneumo"][-1]["hypno"]) == 300
 
 
 def test_wie_in_het_einde_slaap_scoort_krijgt_de_hele_opname(staartwerker):
@@ -270,6 +269,7 @@ def test_wie_in_het_einde_slaap_scoort_krijgt_de_hele_opname(staartwerker):
     r = _resultaat(staartwerker["map"])
     assert "dead_tail" not in r["staging"] and "recording_dead_tail_excluded" not in _codes(r)
     assert r["sleep_statistics"]["stats"]["TIB"] == 200
+    assert staartwerker["pneumo"][-1]["epochs"] == 400
 
 
 def test_een_correctie_zonder_bronbestand_rekent_ook_zonder_het_einde(staartwerker, monkeypatch):

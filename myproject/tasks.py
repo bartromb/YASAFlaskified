@@ -40,7 +40,12 @@ from staging_channels import (
     tail_warning,
     used_epochs,
 )
-from yasa_analysis import run_full_analysis, run_sleep_staging, run_sleep_statistics
+from yasa_analysis import (
+    build_hypnogram_timeline,
+    run_full_analysis,
+    run_sleep_staging,
+    run_sleep_statistics,
+)
 
 logger = logging.getLogger("yasaflaskified.worker")
 logging.basicConfig(
@@ -138,6 +143,14 @@ def _load_edf(edf_path: str, needed_channels: list,
         raw = read_raw_signal(edf_path, preload=True, verbose=False)
         _dc_rapport[label] = apply_dc_highpass(raw)
         return raw
+
+
+def _crop_epochs(raw, n_epochs: int):
+    """Knip een raw ter plaatse tot `n_epochs`; een onvolledige laatste epoch blijft staan."""
+    n = int(round(n_epochs * 30 * raw.info["sfreq"]))
+    if raw.n_times - n >= 30 * raw.info["sfreq"]:
+        raw.crop(0, n_epochs * 30, include_tmax=False)
+    return raw
 
 
 def _pneumo_load_plan(pneumo_ch_list: list, eeg_ch: str | None,
@@ -440,9 +453,17 @@ def run_analysis_job(job_id: str, correction: dict | None = None) -> dict:
                            staging_result.get("error"))
             n_epochs = int(raw_staging.times[-1] / 30)
             hypno    = ["N2"] * n_epochs
+            _los = staging_result.get("dead_tail")
+            if _los:
+                hypno = ["N2"] * _los["start_epoch"] + ["W"] * _los["n_epochs"]
             staging_result["hypnogram"] = hypno
             staging_result["fallback"]  = True
 
+    # ── Het losse einde eruit, één keer, voor alles wat hierna rekent ─
+    # Niet alleen de stadiëring lijdt eronder. psgscoring toetst een apneu aan de mediaan van de
+    # ademactiviteit over de hele opname: op een PSG-IPA-nacht maakte een dood einde van 40 % van
+    # een AHI van 59,6 er 10,1. `hypno` loopt vanaf hier tot het losse einde; het hypnogram in het
+    # resultaat en de tijdlijn houden de volle lengte, en epochnummers blijven gelijk.
     _tail = staging_result.get("dead_tail")
     if not _tail or used_epochs(hypno, _tail) == len(hypno):
         # Geen los einde, of er staat slaap in: dan telt de hele opname en vervalt de melding.
@@ -450,6 +471,11 @@ def run_analysis_job(job_id: str, correction: dict | None = None) -> dict:
         _tail = None
         _flat_warnings = [w for w in _flat_warnings
                           if w["code"] != "recording_dead_tail_excluded"]
+    hypno_full = hypno
+    if _tail:
+        _duur_min = round(raw_staging.times[-1] / 60, 2)
+        hypno = hypno[:_tail["start_epoch"]]
+        _crop_epochs(raw_staging, len(hypno))
 
     # ── Stap 3: Analyse-raw laden (alle EEG kanalen) ──────────
     _set_progress(job_id, 4, 10, "EEG-kanalen laden voor analyse...")
@@ -491,6 +517,8 @@ def run_analysis_job(job_id: str, correction: dict | None = None) -> dict:
         else:
             logger.info("ANALYSE EDF laden (%d kanalen)...", len(analyse_needed))
             raw_analyse = _load_edf(edf_path, analyse_needed, label="ANALYSE")
+            if _tail:
+                _crop_epochs(raw_analyse, len(hypno))
 
         _channel_warnings = _validate_channels(
             raw_analyse, eeg_ch, eog_ch, emg_ch, extra_eeg)
@@ -506,8 +534,11 @@ def run_analysis_job(job_id: str, correction: dict | None = None) -> dict:
             all_eeg_channels = extra_eeg,
             recording_start  = recording_start,
             prefetched_hypno = hypno,
-            dead_tail        = _tail,
         )
+        if _tail:
+            yasa_results["meta"]["duration_min"] = _duur_min
+            yasa_results["hypnogram_timeline"] = build_hypnogram_timeline(
+                hypno_full, recording_start)
         # Gebruik het reeds berekende staging-resultaat
         yasa_results["staging"] = staging_result
 
@@ -549,6 +580,8 @@ def run_analysis_job(job_id: str, correction: dict | None = None) -> dict:
                     len(pneumo_needed), emg_ch or "geen", eog_ch or "geen")
         try:
             raw_pneumo = _load_edf(edf_path, pneumo_needed, label="PNEUMO")
+            if _tail:
+                _crop_epochs(raw_pneumo, len(hypno))
             _pneumo_bron = "PNEUMO"
         except Exception as e:
             # Tot v0.34.0 was dit foutpad het ENIGE pad waarop de arousalstap
@@ -603,9 +636,7 @@ def run_analysis_job(job_id: str, correction: dict | None = None) -> dict:
     art_epochs = []
     art_data = yasa_results.get("artifacts", {})
     if art_data.get("success"):
-        # Voor de scoring ook wat in het losse einde gemarkeerd is.
-        art_epochs = [*(e["epoch"] for e in art_data.get("artifact_epochs", [])),
-                      *art_data.get("tail_artifact_epochs", [])]
+        art_epochs = [e["epoch"] for e in art_data.get("artifact_epochs", [])]
 
     # v0.8.11 FIX 4: Clipping-detectie → artefact-masker terugkoppeling
     # Ref: Gemini review — "Epochs with saturated signals should be masked
@@ -720,8 +751,8 @@ def run_analysis_job(job_id: str, correction: dict | None = None) -> dict:
     #     in plaats van als voetnoot: op de opname die dit aan het licht
     #     bracht stond 100% artefact ergens onderaan het rapport terwijl de
     #     kop "Ernstig SAS" meldde.
-    _n_ep = used_epochs(hypno, _tail) or 1
-    _art_frac = len({e for e in art_epochs if e < _n_ep}) / _n_ep
+    _n_ep = len(hypno) or 1
+    _art_frac = len(set(art_epochs)) / _n_ep
     if _art_frac >= 1.0:
         logger.error("[task] ALLE %d epochs als artefact gemarkeerd — de "
                      "indices zijn niet berekenbaar. Kanaalkeuze controleren.",
@@ -1268,7 +1299,7 @@ def regenerate_with_corrections(job_id: str) -> dict:
             # Het polygrafie-hypnogram is een analysevenster, geen staging: er vallen geen
             # slaapstatistieken uit te berekenen.
             raise ValueError("polygrafie — geen slaapstatistieken")
-        _stats = run_sleep_statistics(hypno_str, n_used=_n_used)
+        _stats = run_sleep_statistics(hypno_str[:_n_used])
         if not _stats["success"]:
             raise ValueError(_stats["error"])
         results["sleep_statistics"] = _stats
@@ -1499,8 +1530,9 @@ def run_profile_comparison(edf_path: str, results_dir: str, *,
                 "functie op een TypeError bij haar derde regel.")
         _staging_needed = [c for c in (eeg_ch, eog_ch, emg_ch) if c]
         raw_staging = _load_edf(edf_path, _staging_needed, label="STAGING/cmp")
-        hypno = run_sleep_staging(
-            raw_staging, eeg_ch, eog_ch, emg_ch).get("hypnogram", [])
+        _staging = run_sleep_staging(raw_staging, eeg_ch, eog_ch, emg_ch)
+        hypno = _staging.get("hypnogram", [])
+        hypno = hypno[:used_epochs(hypno, _staging.get("dead_tail"))]
 
     # Alleen de respiratoire kanalen laden. Een ongefilterde `preload=True` leest
     # elk kanaal en laat MNE alles naar de hoogste samplefrequentie brengen: op
@@ -1519,6 +1551,9 @@ def run_profile_comparison(edf_path: str, results_dir: str, *,
     # niet vergelijkbaar met de klinische run -- terwijl vergelijkbaarheid het
     # enige doel van deze functie is.
     raw = _load_edf(edf_path, _pneumo_needed, label="PNEUMO/cmp")
+    if hypno:
+        # Zelfde stuk als de klinische run: die geeft haar hypnogram tot het losse einde door.
+        _crop_epochs(raw, len(hypno))
 
     try:
         from psgscoring.profiles import PROFILES as _PSG_PROFILES

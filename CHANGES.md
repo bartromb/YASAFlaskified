@@ -1,4 +1,22 @@
-# v0.40.13 — niet uitgerold — los einde ook buiten slaapefficiëntie en artefactaandeel
+# v0.40.14 — niet uitgerold — los einde ook buiten de ademhalings- en PLM-scoring
+
+**Op opnames met een losgekoppeld einde van minstens 5 min kunnen de AHI en de PLM-index
+veranderen, de AHI vooral naar boven.** Zonder zo'n einde verandert er niets.
+
+- **Een los einde drukte de AHI.** psgscoring wijst een apneu af als de ademactiviteit boven 40 %
+  van de mediaan ligt, en die mediaan ging over de hele opname. Een dood stuk trekt hem omlaag,
+  zodat echte apneus als restademhaling verdwenen. Op een PSG-IPA-nacht met een kunstmatig einde
+  van 40 %: AHI 10,1 (36 events) tegen 59,6 (211) op dezelfde nacht zonder dat einde, ook als het
+  einde nog ruis van 1 of 20 bits droeg.
+- **Eén knippunt.** Alle signalen gaan na de stadiëring tot het losse einde: ademhaling, SpO2, PLM,
+  arousals, spoelen, trage golven, bandvermogen, artefacten en kanaalkwaliteit. Hypnogram,
+  tijdlijn en opnameduur houden de volle lengte, en epochnummers blijven gelijk.
+- **Mislukt de stadiëring,** dan telt de terugval op N2 alleen het deel met signaal.
+- **De profielvergelijking** rekent op hetzelfde stuk als de klinische analyse.
+- **Niet gedekt:** een polygrafie (zonder EEG is het losse einde niet zo te vinden) en een
+  ademsensor die loskomt terwijl het EEG doorloopt.
+
+# v0.40.13 — 2026-12-17, niet uitgerold — los einde ook buiten slaapefficiëntie en artefactaandeel
 
 **Op opnames met een losgekoppeld einde van minstens 5 min stijgt de slaapefficiëntie en daalt het
 artefactaandeel.** Stadia, slaaptijd, WASO, AHI, ODI, arousal- en PLM-index veranderen niet. Zonder

@@ -209,10 +209,9 @@ def _collect_annotations(results: dict) -> list[dict]:
     # 6. Artefact epochs
     arts = results.get("artifacts", {})
     if arts.get("success"):
-        for ep in [*(e.get("epoch", 0) for e in arts.get("artifact_epochs", [])),
-                   *arts.get("tail_artifact_epochs", [])]:
+        for ep in arts.get("artifact_epochs", []):
             annots.append({
-                "onset": ep * 30.0,
+                "onset": ep.get("epoch", 0) * 30.0,
                 "duration": 30.0, "description": "Artifact",
             })
 

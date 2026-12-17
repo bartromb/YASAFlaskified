@@ -18,7 +18,7 @@ from datetime import datetime, timedelta
 import mne
 import numpy as np
 import yasa
-from staging_channels import EPOCH_S, find_dead_tail, used_epochs
+from staging_channels import EPOCH_S, find_dead_tail
 
 logger = logging.getLogger("yasaflaskified")
 
@@ -200,14 +200,10 @@ def run_sleep_staging(raw: mne.io.BaseRaw,
 # 2. SLEEP STATISTICS
 # ─────────────────────────────────────────────
 
-def run_sleep_statistics(hypno: list, sf_hypno: float = 1/30, n_used: int | None = None) -> dict:
+def run_sleep_statistics(hypno: list, sf_hypno: float = 1/30) -> dict:
     """
     Volledige slaapstatistieken conform AASM-normen.
-
-    `n_used`: alleen de eerste zoveel epochs tellen (`staging_channels.used_epochs`). Een
-    losgekoppeld einde is geen tijd in bed.
     """
-    hypno = hypno[:n_used]
     result = {"success": False, "stats": {}, "error": None}
     try:
         hypno_int = _hypno_str_to_int(hypno)
@@ -662,32 +658,15 @@ slaaptijd en `n_artifact_epochs` staat in het Excel-rapport.
 """
 
 
-def _without_tail(result: dict, n_used: int | None) -> dict:
-    """Houd de epochs vanaf `n_used` buiten de lijst en het aandeel."""
-    s = result["summary"]
-    if n_used is None or n_used >= s["n_total_epochs"]:
-        return result
-    flags = result["artifact_epochs"]
-    result["artifact_epochs"] = [f for f in flags if f["epoch"] < n_used]
-    result["tail_artifact_epochs"] = [f["epoch"] for f in flags if f["epoch"] >= n_used]
-    n = len(result["artifact_epochs"])
-    s.update(n_total_epochs=n_used, n_artifact_epochs=n,
-             artifact_percent=safe_round(n / n_used * 100) if n_used else 0)
-    return result
-
-
 def run_artifact_detection(raw: mne.io.BaseRaw, eeg_channels: list,
-                           method: str = None, hypno: list = None,
-                           n_used: int | None = None) -> dict:
+                           method: str = None, hypno: list = None) -> dict:
     """Artefactdetectie per epoch van 30 s.
 
     ``method`` is ``"amplitude"`` (eigen regel, default) of ``"yasa"``
     (``yasa.art_detect``); zonder waarde beslist
     ``YASAFLASKIFIED_ARTIFACT_METHOD`` en anders ARTIFACT_METHOD_DEFAULT.
     ``hypno`` is een lijst stadiumlabels per epoch en wordt alleen door de
-    yasa-methode gebruikt. ``n_used``: lijst en aandeel gaan over de eerste
-    zoveel epochs; wat in het losse einde daarna gemarkeerd is, staat apart in
-    ``tail_artifact_epochs``.
+    yasa-methode gebruikt.
     """
     result = {"success": False, "artifact_epochs": [], "summary": {}, "error": None}
     if method is None:
@@ -706,7 +685,7 @@ def run_artifact_detection(raw: mne.io.BaseRaw, eeg_channels: list,
         if method == "yasa":
             result.update(_artifact_detection_yasa(data, sf, n_epochs, hypno))
             result["method"] = "yasa"
-            return _without_tail(result, n_used)
+            return result
 
         artifact_flags = []
         for ep in range(n_epochs):
@@ -729,7 +708,6 @@ def run_artifact_detection(raw: mne.io.BaseRaw, eeg_channels: list,
             "n_artifact_epochs": n_artifacts,
             "artifact_percent": safe_round(n_artifacts / n_epochs * 100) if n_epochs > 0 else 0,
         }
-        _without_tail(result, n_used)
         result["success"] = True
 
     except Exception as e:
@@ -786,8 +764,7 @@ def run_full_analysis(raw: mne.io.BaseRaw,
                       emg_ch: str = None,
                       all_eeg_channels: list = None,
                       recording_start: str = None,
-                      prefetched_hypno: list = None,
-                      dead_tail: dict | None = None) -> dict:
+                      prefetched_hypno: list = None) -> dict:
     """
     Voert alle beschikbare analyses uit op één EDF-opname.
 
@@ -802,8 +779,6 @@ def run_full_analysis(raw: mne.io.BaseRaw,
     prefetched_hypno : reeds berekend hypnogram (overslaat staging in deze raw)
                        Gebruik dit wanneer staging al apart uitgevoerd werd
                        op een kleinere staging-raw (enkel EEG+EOG+EMG).
-    dead_tail        : het losse einde dat die staging vond; telt niet mee in de
-                       slaapefficiëntie en het artefactaandeel
     """
     if all_eeg_channels is None:
         all_eeg_channels = [eeg_ch]
@@ -861,11 +836,10 @@ def run_full_analysis(raw: mne.io.BaseRaw,
             )
 
     output["staging"] = staging
-    n_used = used_epochs(hypno, dead_tail or staging.get("dead_tail"))
 
     # ── 2. Slaapstatistieken ─────────────────────────────────
     logger.info("[2/8] Slaapstatistieken...")
-    output["sleep_statistics"] = run_sleep_statistics(hypno, n_used=n_used)
+    output["sleep_statistics"] = run_sleep_statistics(hypno)
 
     # ── 3. Spindle detectie ──────────────────────────────────
     logger.info("[3/8] Spindle detectie...")
@@ -893,7 +867,7 @@ def run_full_analysis(raw: mne.io.BaseRaw,
     # Hypnogram meegeven: de yasa-methode normaliseert dan PER STADIUM, wat
     # het hele punt van die methode is. De amplitude-methode negeert het.
     output["artifacts"]          = run_artifact_detection(raw, all_eeg_channels,
-                                                          hypno=hypno, n_used=n_used)
+                                                          hypno=hypno)
     output["hypnogram_timeline"] = build_hypnogram_timeline(hypno, recording_start)
 
     logger.info("✅ Alle analyses voltooid.")

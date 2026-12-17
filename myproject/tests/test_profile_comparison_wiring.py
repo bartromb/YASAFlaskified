@@ -18,6 +18,8 @@ import json
 import os
 import sys
 
+import mne
+import numpy as np
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -42,12 +44,15 @@ _EVENTS = {
 @pytest.fixture
 def stubbed(monkeypatch, tmp_path):
     """Alles wat traag of I/O-gebonden is vervangen; de bedrading blijft echt."""
-    monkeypatch.setattr(tasks, "_load_edf", lambda *a, **k: object())
+    # 120 epochs op 1 Hz; `_run` geeft een hypnogram van 100 mee, alsof er een los einde was.
+    monkeypatch.setattr(tasks, "_load_edf", lambda *a, **k: mne.io.RawArray(
+        np.zeros((1, 3600)), mne.create_info(["Flow"], 1, "misc"), verbose=False))
     monkeypatch.setattr(tasks, "_detect_pneumo_channels",
                         lambda *a, **k: ["Flow", "Thor", "SpO2"])
 
     def fake_pneumo(raw=None, hypno=None, channel_map=None,
                     scoring_profile=None, **kw):
+        assert raw.n_times == 3000 and len(hypno) == 100, "zelfde stuk als de klinische run"
         evs = _EVENTS[scoring_profile]
         return {"respiratory": {
             "events": evs,

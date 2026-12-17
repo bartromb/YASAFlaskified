@@ -35,7 +35,7 @@ TAIL_PCT_REPORT = 5.0
 
 _TAIL_MESSAGE = ("De laatste {minutes} min van de opname ({pct} %) geven geen signaal op EEG en EOG, "
                  "vermoedelijk na het loskoppelen. Dat stuk is niet gestadieerd en telt niet mee in "
-                 "TIB, slaapefficiëntie en artefactaandeel.")
+                 "de scoring, TIB, slaapefficiëntie en artefactaandeel.")
 
 _MESSAGES = {
     "eeg": ("EEG-kanaal {channel} geeft in {pct} % van de gebruikte opnametijd geen signaal (vlak of alleen"
@@ -107,7 +107,7 @@ def find_dead_tail(raw, eeg_ch, eog_ch, emg_ch=None) -> dict | None:
 
 
 def used_epochs(hypno, dead_tail: dict | None) -> int:
-    """Aantal epochs waarop slaapefficiëntie en artefactaandeel rusten: de opname zonder los einde.
+    """Aantal epochs waarop de analyse rust: de opname zonder los einde.
 
     Staat er slaap in dat einde (manueel gescoord, of de terugval op N2), dan telt de hele opname.
     """

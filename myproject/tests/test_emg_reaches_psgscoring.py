@@ -33,6 +33,7 @@ class _FakeRaw:
     def __init__(self, names):
         self.ch_names = list(names)
         self.info = {"sfreq": 256.0}
+        self.n_times = 100 * 30 * 256
 
     def __contains__(self, item):
         return item in self.ch_names

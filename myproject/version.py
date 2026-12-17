@@ -1,5 +1,5 @@
 """Single source of truth for YASAFlaskified version string."""
-__version__ = "0.40.13"
+__version__ = "0.40.14"
 
 
 def _psgscoring_version() -> str:
