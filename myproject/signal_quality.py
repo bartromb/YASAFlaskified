@@ -75,19 +75,11 @@ def _check_flatline(data, sf, min_duration_s=5):
     """Detecteer flatline segmenten (identieke samples)."""
     diff = np.diff(data)
     flat = np.abs(diff) < 1e-10
-    # Label aaneengesloten flatlines
-    changes = np.diff(flat.astype(int))
+    # Een 0 aan weerszijden: zo heeft ook een stuk dat bij de eerste of de laatste sample
+    # ligt een begin en een einde, en vormen starts en ends altijd paren.
+    changes = np.diff(np.concatenate(([0], flat.astype(int), [0])))
     starts = np.where(changes == 1)[0]
     ends = np.where(changes == -1)[0]
-
-    if len(starts) == 0:
-        return 0.0
-
-    # Zorg dat starts en ends even lang zijn
-    if len(ends) < len(starts):
-        ends = np.append(ends, len(flat) - 1)
-    if len(starts) > len(ends):
-        starts = starts[:len(ends)]
 
     durations = (ends - starts) / sf
     long_flats = durations[durations >= min_duration_s]

@@ -1,4 +1,13 @@
-# v0.40.14 — niet uitgerold — los einde ook buiten de ademhalings- en PLM-scoring
+# v0.40.15 — niet uitgerold — kanaalkwaliteit: een vlak begin telt goed mee
+
+**Alleen het oordeel over de kanaalkwaliteit kan veranderen.** Stadia, AHI, ODI, arousal- en
+PLM-index blijven gelijk.
+
+- **Een kanaal dat vlak begint** werd verkeerd beoordeeld: het vlakke stuk telde niet mee, of de
+  toets viel uit en het kanaal heette "onbruikbaar". Op twee van twintig klinieknachten trof dat
+  het kin-EMG, al bij enkele gelijke samples vooraan. De fout bestond al voor 0.40.12.
+
+# v0.40.14 — 2026-12-17, niet uitgerold — los einde ook buiten de ademhalings- en PLM-scoring
 
 **Op opnames met een losgekoppeld einde van minstens 5 min kunnen de AHI en de PLM-index
 veranderen, de AHI vooral naar boven.** Zonder zo'n einde verandert er niets.
