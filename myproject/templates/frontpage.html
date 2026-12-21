@@ -370,7 +370,7 @@ import yasa, mne
 raw = mne.io.read_raw_edf(<span class="str">"recording.edf"</span>)
 sls = yasa.SleepStaging(raw, eeg_name=<span class="str">"C4-M1"</span>)
 hypno = sls.predict()
-stats = yasa.sleep_statistics(hypno, sf_hyp=1/30)</div>
+stats = hypno.sleep_statistics()</div>
     </div>
   </div>
 </section>
@@ -535,7 +535,7 @@ stats = yasa.sleep_statistics(hypno, sf_hyp=1/30)</div>
     <div class="part-head"><h2>{{ t('fp_s_title') }}</h2></div>
     <div class="part-body">
       <ul class="tech-grid">
-        {% for naam in ['Python 3.11', 'Flask', 'YASA 0.7'] %}<li class="tech-tag">{{ naam }}</li>{% endfor %}
+        {% for naam in ['Python 3.11', 'Flask', 'YASA 0.8'] %}<li class="tech-tag">{{ naam }}</li>{% endfor %}
         <li class="tech-tag">psgscoring {{ PSGSCORING_VERSION }}</li>
         {% for naam in ['MNE-Python', 'Redis / RQ', 'Gunicorn', 'Nginx', 'Docker', 'LightGBM', 'SQLite',
                         'Matplotlib', 'ReportLab (PDF)', "Let's Encrypt", 'Fail2ban', 'Hetzner Cloud'] %}

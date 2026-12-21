@@ -11,7 +11,7 @@ AI-based sleep staging + AASM-compliant respiratory scoring + multilingual clini
 <!-- static release badge: the dynamic github/v/release endpoint intermittently
      fails with "Unable to select next GitHub token from pool" (shields.io token-pool
      rate limit). Bump the version here on each new release. -->
-[![Release](https://img.shields.io/badge/release-v0.40.15-blue)](https://github.com/bartromb/YASAFlaskified/releases/latest)
+[![Release](https://img.shields.io/badge/release-v0.41.0-blue)](https://github.com/bartromb/YASAFlaskified/releases/latest)
 
 ## Demo
 
@@ -217,7 +217,7 @@ what we most want to hear — *bart.rombaut@gmail.com*.
 
 ## Stack
 
-Python 3.11 · Flask/Gunicorn · Redis 7 + RQ · MNE-Python · YASA 0.7 · psgscoring · ReportLab · Docker Compose
+Python 3.11 · Flask/Gunicorn · Redis 7 + RQ · MNE-Python · YASA 0.8 · psgscoring · ReportLab · Docker Compose
 
 ## Standalone library
 

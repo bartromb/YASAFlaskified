@@ -1,3 +1,39 @@
+# v0.41.0 — niet uitgerold — YASA 0.8.1 en standaardbesluiten van de kliniek
+
+**YASA 0.7.0 naar 0.8.1, met numpy 2 en scikit-learn 1.6 of hoger. psgscoring blijft 0.40.1.**
+
+- **Gemeten op vijf volledige nachten (PSG-IPA), 0.40.15 naast 0.41.0 (opnieuw gemeten op 21-12-2026, zelfde uitkomst als 0.40.11 naast 0.41.0):** hypnogram gelijk op alle
+  4150 epochs; slaapstatistieken, zekerheid per epoch, trage golven, AHI, OAHI, ODI, arousal-index
+  en PLM-index gelijk. Ademamplitudes verschillen met ongeveer één miljoenste (rekenruis); één van
+  400 ademhalingsevents duurt 0,1 s langer.
+- **Slaapspoelen: 5 % minder** (2057 naar 1948 over de vijf nachten), waarschijnlijk omdat
+  YASA de detectiecurves nu lineair interpoleert. Vergelijk spoelaantallen van voor en na deze versie niet rechtstreeks.
+- **Zekerheid per epoch** komt uit `Hypnogram.proba`. De oude weg bestaat niet meer in YASA 0.8 en
+  onze code ving de fout stil op: de zekerheid was verdwenen zonder melding. Nu wordt een fout
+  gelogd, en een toets draait de echte stadiëring.
+- **Slaapstatistieken en opschaling in eigen beheer** (`hypno_tools.py`): de YASA-functies
+  verdwijnen in 0.9 en hun opvolger geeft NREM en de latenties van N1, N2 en N3 niet. Formules en
+  sleutels zijn dezelfde; de toetsen vergelijken ze met YASA zolang die functies bestaan.
+- **Weg:** de oude losse stagerings-PDF in `app.py` (`process_sleep_staging` en vier hulpfuncties,
+  door niets aangeroepen) en de ondersteuning van YASA 0.6 en 0.7.
+- Na een hypnogramcorrectie zonder heranalyse staan `TRT_min`, `n_epochs_total` en de tellingen per
+  stadium nu ook in de slaapstatistieken, zoals bij een gewone analyse.
+- Bevat 0.40.12 tot en met 0.40.15 (los einde, kanaalkwaliteit): YASA 0.8.1 schaalt nog altijd over de hele opname.
+- **Standaardbesluiten van de kliniek** (`standard_conclusions.py`, uit `app.py` gehaald): tien
+  besluiten met ICD-10-code naast het besluitveld, in vier talen: normale polysomnografie, mild,
+  matig en manifest OSAS, periodieke beenbewegingen, bruxisme, goede controle onder CPAP, centrale
+  apneus onder CPAP (TECSA), centrale slaapapneu en MSLT bij vermoeden van narcolepsie. Insomnie
+  en gewichtsreductie blijven. De lijst toont de titel; de volledige tekst staat in de tooltip.
+  Nieuw gemarkeerd als voorstel: centrale slaapapneu (overwegend centraal, centrale index ≥ 5/u),
+  en bij een titratie goede controle (residuele AHI < 5/u) of TECSA. Bruxisme en MSLT worden nooit
+  voorgesteld: de analyse meet ze niet. De teksten zijn vrij naar het document van de kliniek;
+  FR, EN en DE zijn niet door een moedertaalspreker nagelezen.
+- **Knop "Parameters invoegen"** zet de gemeten kenmerken als tekst in het besluit (slaaptijden,
+  stadia, AHI met deelindexen, ODI en SpO2, arousal- en PLM-index, BMI; bij polygrafie de REI
+  zonder slaapmaten). Wat ontbreekt staat er niet; rugligging alleen bij een herkende
+  houdingscodering. Geen naam of datum. Het automatische voorstel en het verslag veranderen niet.
+- **Toetsen:** `tests/test_yasa08_20261216.py` (11), `tests/test_standaardbesluiten_20261221.py` (13).
+
 # v0.40.15 — niet uitgerold — kanaalkwaliteit: een vlak begin telt goed mee
 
 **Alleen het oordeel over de kanaalkwaliteit kan veranderen.** Stadia, AHI, ODI, arousal- en
