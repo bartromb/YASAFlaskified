@@ -14,7 +14,6 @@ Domeinen: sleepai.be / sleepai.eu
 # ── matplotlib config-map VOOR alle andere imports ──────────────
 import os
 import re
-from pathlib import Path
 
 
 def _init_mplconfigdir() -> str:
@@ -56,7 +55,6 @@ from logging.handlers import RotatingFileHandler
 import matplotlib
 import numpy as np
 import pandas as pd
-import yasa
 
 matplotlib.use("Agg")
 from urllib.parse import urlparse
@@ -99,7 +97,6 @@ from result_shape import (
     normalize_results,
     report_language,
     respiratory_view,
-    split_state,
     with_rem_latency,
 )
 from rq import Queue
@@ -692,107 +689,6 @@ class EDFProcessor:
     def _identify_ecg_channels(self, channels):
         kw = ["ECG","EKG","CARDIAC"]
         return [ch for ch in channels if any(k in ch.upper() for k in kw)]
-
-    def process_sleep_staging(self, filepath, selected_channels, output_dir):
-        """Originele pipeline: hypnogram PDF + CSV + statistieken .txt."""
-        try:
-            edf = read_raw_signal(filepath, preload=True, verbose=False)
-            eeg_channels = selected_channels.get("eeg", [])
-            if not eeg_channels:
-                all_channels = self.parse_channels(filepath)
-                eeg_channels = all_channels["eeg"]
-                if not eeg_channels:
-                    raise EDFProcessingError("No EEG channels found for sleep staging")
-            eeg_channel = eeg_channels[0]
-            if eeg_channel not in edf.ch_names:
-                raise EDFProcessingError(f"Selected EEG channel '{eeg_channel}' not found in data")
-            logger.info(f"Running sleep staging with channel: {eeg_channel}")
-            sls        = yasa.SleepStaging(edf, eeg_name=eeg_channel)
-            hypno_pred = sls.predict()
-            hypno_int  = yasa.hypno_str_to_int(hypno_pred)
-            metadata   = self._extract_metadata(edf, selected_channels)
-            pdf_path   = self._generate_hypnogram(hypno_int, filepath, metadata, output_dir)
-            csv_path   = self._save_hypnogram_csv(hypno_int, filepath, output_dir)
-            stats_path = self._save_sleep_statistics(hypno_int, filepath, output_dir)
-            return {"pdf": pdf_path, "csv": csv_path, "stats": stats_path, "metadata": metadata}
-        except Exception as e:
-            logger.error(f"Sleep staging failed: {e}", exc_info=True)
-            raise EDFProcessingError(f"Sleep staging failed: {str(e)}")
-
-    def _extract_metadata(self, edf, selected_channels):
-        info      = edf.info
-        meas_date = info.get("meas_date")
-        meas_date_str = meas_date.strftime("%Y-%m-%d %H:%M:%S") if meas_date else "Unknown"
-        subject_info  = info.get("subject_info", {})
-        parts = []
-        for ch_type in ["eeg","eog","emg"]:
-            chs = selected_channels.get(ch_type, [])
-            if chs:
-                parts.append(f"{ch_type.upper()}: {', '.join(chs)}")
-        return {
-            "recording_date":   meas_date_str,
-            "patient_id":       subject_info.get("id", "Unknown"),
-            "patient_name":     subject_info.get("his_id", "Unknown"),
-            "channels_used":    "; ".join(parts) if parts else "Auto-detected",
-            "duration_seconds": edf.n_times / edf.info["sfreq"],
-            "sampling_rate":    edf.info["sfreq"],
-        }
-
-    def _generate_hypnogram(self, hypno_int, filepath, metadata, output_dir):
-        filename    = Path(filepath).stem
-        output_path = Path(output_dir) / f"{filename}_hypnogram.pdf"
-        plt.figure(figsize=(11.69, 8.27))
-        yasa.plot_hypnogram(hypno_int)
-        title_text = (
-            f"Sleep Hypnogram: {filename}\n"
-            f"Recording Date: {metadata['recording_date']} | "
-            f"Duration: {metadata['duration_seconds']/3600:.2f} hours\n"
-            f"Channels: {metadata['channels_used']}\n"
-            f"Patient ID: {metadata['patient_id']}"
-        )
-        plt.suptitle(title_text, fontsize=9, ha="center", va="top", y=0.98)
-        plt.tight_layout(rect=[0, 0, 1, 0.92])
-        plt.savefig(output_path, format="pdf", orientation="landscape", dpi=300)
-        plt.close()
-        logger.info(f"Generated hypnogram: {output_path}")
-        return str(output_path)
-
-    def _save_hypnogram_csv(self, hypno_int, filepath, output_dir):
-        filename    = Path(filepath).stem
-        output_path = Path(output_dir) / f"{filename}_hypnogram.csv"
-        df = pd.DataFrame({
-            "epoch":            np.arange(len(hypno_int)),
-            "onset_seconds":    np.arange(len(hypno_int)) * 30,
-            "stage":            hypno_int,
-            "stage_label":      [yasa.hypno_int_to_str([s])[0] for s in hypno_int],
-            "duration_seconds": 30,
-        })
-        df.to_csv(output_path, index=False)
-        logger.info(f"Saved hypnogram CSV: {output_path}")
-        return str(output_path)
-
-    def _save_sleep_statistics(self, hypno_int, filepath, output_dir):
-        filename    = Path(filepath).stem
-        output_path = Path(output_dir) / f"{filename}_statistics.txt"
-        stats = {
-            "Total epochs":           len(hypno_int),
-            "Total duration (hours)": len(hypno_int) * 30 / 3600,
-        }
-        stage_names = {-2:"Unscored",-1:"Artifact",0:"Wake",1:"N1",2:"N2",3:"N3",4:"REM"}
-        for stage_int, stage_name in stage_names.items():
-            count = np.sum(hypno_int == stage_int)
-            if count > 0:
-                duration_min = count * 30 / 60
-                percentage   = (count / len(hypno_int)) * 100
-                stats[f"{stage_name} (minutes)"] = f"{duration_min:.1f}"
-                stats[f"{stage_name} (%)"]        = f"{percentage:.1f}%"
-        with open(output_path, "w") as f:
-            f.write(f"Sleep Statistics for {filename}\n")
-            f.write("=" * 50 + "\n\n")
-            for key, value in stats.items():
-                f.write(f"{key}: {value}\n")
-        logger.info(f"Saved statistics: {output_path}")
-        return str(output_path)
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -3230,106 +3126,13 @@ def api_edfplus_status(job_id):
 # v13: CONCLUSIE / BESLUIT API
 # ═══════════════════════════════════════════════════════════════
 
-STANDARD_CONCLUSIONS = {
-    "normal": {
-        "nl": "Normaal polysomnogram. Geen aanwijzingen voor obstructief slaapapneusyndroom (OSAS). Normale slaaparchitectuur. Geen klinisch significante periodieke beenbewegingen.",
-        "fr": "Polysomnogramme normal. Aucun signe de syndrome d'apnées obstructives du sommeil (SAOS). Architecture du sommeil normale. Pas de mouvements périodiques des jambes cliniquement significatifs.",
-        "en": "Normal polysomnogram. No evidence of obstructive sleep apnea syndrome (OSAS). Normal sleep architecture. No clinically significant periodic limb movements.",
-        "de": "Normales Polysomnogramm. Kein Hinweis auf ein obstruktives Schlafapnoe-Syndrom (OSAS). Normale Schlafarchitektur. Keine klinisch signifikanten periodischen Beinbewegungen.",
-    },
-    "mild_osas": {
-        "nl": "Mild obstructief slaapapneusyndroom (mild OSAS). Behandelingssuggesties: positietherapie (vermijden rugligging), mandibulair repositieapparaat (MRA) overwegen, slaaphygiëne optimaliseren.",
-        "fr": "Syndrome d'apnées obstructives du sommeil léger (SAOS léger). Suggestions thérapeutiques : thérapie positionnelle (éviter le décubitus dorsal), envisager une orthèse d'avancée mandibulaire (OAM), optimiser l'hygiène du sommeil.",
-        "en": "Mild obstructive sleep apnea syndrome (mild OSAS). Treatment suggestions: positional therapy (avoid supine), consider mandibular advancement device (MAD), optimize sleep hygiene.",
-        "de": "Leichtes obstruktives Schlafapnoe-Syndrom (leichtes OSAS). Therapievorschläge: Lagerungstherapie (Rückenlage vermeiden), Unterkieferprotrusionsschiene (UPS) erwägen, Schlafhygiene optimieren.",
-    },
-    "moderate_osas": {
-        "nl": "Matig obstructief slaapapneusyndroom (matig OSAS). Behandelingssuggesties: CPAP-therapie aanbevolen (eerste keuze), alternatief mandibulair repositieapparaat (MRA) bij CPAP-intolerantie, positietherapie als adjuvante behandeling.",
-        "fr": "Syndrome d'apnées obstructives du sommeil modéré (SAOS modéré). Suggestions thérapeutiques : CPAP recommandé (premier choix), alternative orthèse d'avancée mandibulaire (OAM) en cas d'intolérance à la CPAP, thérapie positionnelle en traitement adjuvant.",
-        "en": "Moderate obstructive sleep apnea syndrome (moderate OSAS). Treatment suggestions: CPAP therapy recommended (first-line), mandibular advancement device (MAD) if CPAP-intolerant, positional therapy as adjunctive treatment.",
-        "de": "Mittelschweres obstruktives Schlafapnoe-Syndrom (mittelschweres OSAS). Therapievorschläge: CPAP-Therapie empfohlen (Erstlinientherapie), alternativ Unterkieferprotrusionsschiene (UPS) bei CPAP-Unverträglichkeit, Lagerungstherapie als ergänzende Behandlung.",
-    },
-    "severe_osas": {
-        "nl": "Ernstig obstructief slaapapneusyndroom (ernstig OSAS). Behandelingssuggesties: CPAP-therapie strikt aanbevolen (eerste keuze, dringend), bij ernstige desaturaties evaluatie voor zuurstoftherapie, KNO-evaluatie voor chirurgische opties bij anatomische obstructie.",
-        "fr": "Syndrome d'apnées obstructives du sommeil sévère (SAOS sévère). Suggestions thérapeutiques : CPAP strictement recommandé (premier choix, urgent), évaluation pour oxygénothérapie en cas de désaturations sévères, évaluation ORL pour options chirurgicales en cas d'obstruction anatomique.",
-        "en": "Severe obstructive sleep apnea syndrome (severe OSAS). Treatment suggestions: CPAP therapy strictly recommended (first-line, urgent), evaluate supplemental O2 for severe desaturations, ENT evaluation for surgical options with anatomical obstruction.",
-        "de": "Schweres obstruktives Schlafapnoe-Syndrom (schweres OSAS). Therapievorschläge: CPAP-Therapie dringend empfohlen (Erstlinientherapie, eilig), bei schweren Entsättigungen Prüfung einer Sauerstofftherapie, HNO-Evaluation für chirurgische Optionen bei anatomischer Obstruktion.",
-    },
-    "plms": {
-        "nl": "Klinisch significante periodieke beenbewegingen tijdens slaap (PLMS). Suggestie: IJzerstatus (ferritine) controleren. Bij ferritine < 75 µg/L: ijzersuppletie. Bij persisterende klachten: dopamine-agonist overwegen.",
-        "fr": "Mouvements périodiques des jambes pendant le sommeil cliniquement significatifs (MPJS). Suggestion : contrôler le statut en fer (ferritine). Si ferritine < 75 µg/L : supplémentation en fer. En cas de plaintes persistantes : envisager un agoniste dopaminergique.",
-        "en": "Clinically significant periodic limb movements during sleep (PLMS). Suggestion: check iron status (ferritin). If ferritin < 75 µg/L: iron supplementation. If persistent symptoms: consider dopamine agonist.",
-        "de": "Klinisch signifikante periodische Beinbewegungen im Schlaf (PLMS). Empfehlung: Eisenstatus (Ferritin) überprüfen. Bei Ferritin < 75 µg/L: Eisensubstitution. Bei persistierenden Beschwerden: Dopamin-Agonist erwägen.",
-    },
-    "insomnia": {
-        "nl": "Aanwijzingen voor insomnie. Verminderde slaapkwaliteit. Suggestie: Cognitieve gedragstherapie voor insomnie (CGT-i) is eerste keuze. Evaluatie slaaphygiëne. Medicamenteuze behandeling enkel op korte termijn.",
-        "fr": "Signes d'insomnie. Qualité de sommeil réduite. Suggestion : la thérapie cognitivo-comportementale de l'insomnie (TCC-i) est le premier choix. Évaluation de l'hygiène du sommeil. Traitement médicamenteux uniquement à court terme.",
-        "en": "Indicators of insomnia. Reduced sleep quality. Suggestion: Cognitive behavioral therapy for insomnia (CBT-I) is first-line. Sleep hygiene evaluation. Pharmacotherapy only short-term.",
-        "de": "Hinweise auf Insomnie. Verminderte Schlafqualität. Empfehlung: Kognitive Verhaltenstherapie bei Insomnie (KVT-I) ist Erstlinientherapie. Beurteilung der Schlafhygiene. Medikamentöse Behandlung nur kurzfristig.",
-    },
-    "weight_loss": {
-        "nl": "Gewichtsreductie sterk aanbevolen. Vermagering kan de ernst van OSAS significant verminderen.",
-        "fr": "Perte de poids fortement recommandée. La perte de poids peut réduire significativement la sévérité du SAOS.",
-        "en": "Weight reduction strongly recommended. Weight loss can significantly reduce OSAS severity.",
-        "de": "Gewichtsreduktion dringend empfohlen. Eine Gewichtsabnahme kann die Schwere des OSAS signifikant verringern.",
-    },
-}
-
-
-def _applicable_conclusions(data: dict) -> list:
-    """Welke standaardbesluiten als voorstel in het conclusieveld komen.
-
-    Een waarde die er niet is, is geen nul. Tot 0.40.2 werd een AHI die niet berekend kon
-    worden (of een mislukte ademhalingsstap) hier 0, en kreeg de arts "Normaal polysomnogram.
-    Geen aanwijzingen voor OSAS" voorgesteld. Een polygrafie heeft geen slaapefficiëntie en geen
-    TST; die werden ook 0, zodat elk polygrafievoorstel met "aanwijzingen voor insomnie" eindigde.
-    """
-    pat = data.get("patient_info") or {}
-    pneumo = data.get("pneumo") or {}
-    stats = (data.get("sleep_statistics") or {}).get("stats") or {}
-    resp = pneumo.get("respiratory") or {}
-    rsum = resp.get("summary") or {}
-    plm_sum = (pneumo.get("plm") or {}).get("summary") or {}
-
-    def _getal(w):
-        try:
-            return float(str(w).replace("%", "").replace(",", "."))
-        except (TypeError, ValueError):
-            return None
-
-    ahi = None if resp.get("success") is False else _getal(rsum.get("ahi_total"))
-    plmi = _getal(plm_sum.get("plm_index")) or 0.0
-    se, tst = _getal(stats.get("SE")), _getal(stats.get("TST"))
-    geen_staging = bool(data.get("is_polygraphy")) or se is None or tst is None
-
-    # De standaardbesluiten over OSAS horen bij een diagnostische nacht met overwegend
-    # obstructieve events. Tot 0.40.6 keek dit alleen naar de AHI: een nacht met 94 % centrale
-    # apneus kreeg "obstructief slaapapneusyndroom … CPAP eerste keuze", en een split-night of
-    # titratie kreeg het voorstel op het nachtgemiddelde of de residuele AHI.
-    from generate_pdf_report import _is_central_dominant
-    from study_type import is_titration
-    obstructief_beeld = not (_is_central_dominant(rsum) or split_state(pneumo) is not None
-                             or is_titration(data.get("study_type")))
-
-    applicable = []
-    if ahi is not None and obstructief_beeld:
-        if ahi < 5 and plmi < 15 and not geen_staging and se >= 85:
-            applicable.append("normal")
-        if 5 <= ahi < 15:
-            applicable.append("mild_osas")
-        if 15 <= ahi < 30:
-            applicable.append("moderate_osas")
-        if ahi >= 30:
-            applicable.append("severe_osas")
-    if plmi >= 15:
-        applicable.append("plms")
-    if not geen_staging and (se < 85 or tst < 360):
-        applicable.append("insomnia")
-
-    bmi = _getal(pat.get("bmi"))
-    if bmi and bmi > 28 and ahi is not None and ahi >= 5 and obstructief_beeld:
-        applicable.append("weight_loss")
-    return applicable
+from standard_conclusions import (  # noqa: E402, F401
+    STANDARD_CONCLUSIONS,
+    conclusion_payload,
+)
+from standard_conclusions import (  # noqa: E402, F401
+    applicable_conclusions as _applicable_conclusions,
+)
 
 
 def _conclusion_metrics(data: dict) -> dict:
@@ -3386,8 +3189,6 @@ def api_get_conclusion(job_id):
     data = _load_results(job_id)
     lang = session.get("lang", "en")
 
-    applicable = _applicable_conclusions(data)
-
     # Het voorstel is de beschrijvende zin van het verslag (syndroom, split-night, polygrafie),
     # zonder behandeladvies. De standaardbesluiten blijven als keuze naast het tekstvak staan.
     from generate_pdf_report import descriptive_conclusion
@@ -3401,17 +3202,12 @@ def api_get_conclusion(job_id):
             cdata = json.load(f)
         manual_conclusion = cdata.get("conclusion", "")
 
-    # Alle standaardbesluiten voor de dropdown
-    all_standards = {}
-    for key, texts in STANDARD_CONCLUSIONS.items():
-        all_standards[key] = texts.get(lang, texts["en"])
-
+    # Standaardbesluiten (tekst, titel, voorstel) en de parametertekst: standard_conclusions.py
     return jsonify({
         "auto_conclusion": auto_conclusion,
         "manual_conclusion": manual_conclusion,
-        "applicable": applicable,
-        "all_standards": all_standards,
         "metrics": _conclusion_metrics(data),
+        **conclusion_payload(data, lang),
     })
 
 

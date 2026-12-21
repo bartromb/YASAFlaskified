@@ -1,12 +1,7 @@
 """
-yasa_analysis.py — Uitgebreide slaapanalyse module voor YASAFlaskified v0.8.37
-Compatibel met YASA 0.7.x (Hypnogram object) EN 0.6.x (numpy array).
+yasa_analysis.py — slaapanalyse voor YASAFlaskified, op YASA 0.8.1 en hoger binnen 0.8.
 
-Fixes t.o.v. v7.1:
-  - hypno.tolist() → _hypno_to_list() helper voor YASA 0.7 Hypnogram object
-  - run_full_analysis() gaat door met fallback indien staging mislukt
-  - set_channel_types() voor EOG/EMG zodat YASA ze correct herkent
-  - predict_proba() deprecated in 0.7 → probeer hypno.proba
+Het hypnogram gebruikt de korte stadiumnamen W, N1, N2, N3, R; YASA zelf geeft WAKE en REM.
 """
 
 import logging
@@ -18,6 +13,7 @@ from datetime import datetime, timedelta
 import mne
 import numpy as np
 import yasa
+from hypno_tools import sleep_statistics, upsample_to_data
 from staging_channels import EPOCH_S, find_dead_tail
 
 logger = logging.getLogger("yasaflaskified")
@@ -31,7 +27,7 @@ def _hypno_str_to_int(hypno_str: list) -> np.ndarray:
     Converteer lijst van strings ['W','N1','N2','N3','R'] naar
     integer array [0,1,2,3,4] voor YASA detectiefuncties.
 
-    YASA 0.7 functies (spindles_detect, sw_detect, bandpower)
+    YASA-functies (spindles_detect, sw_detect, bandpower)
     verwachten integer-hypnogrammen bij include=(1,2) etc.
 
     v0.8.40: Onbekende stadia (bv. 'ART', 'UNS', 'MVT') worden nog
@@ -46,6 +42,10 @@ def _hypno_str_to_int(hypno_str: list) -> np.ndarray:
             dict(unknown.most_common(5))
         )
     return np.array([_STAGE_TO_INT.get(s, 0) for s in hypno_str])
+
+
+# YASA-naam → de korte naam in onze resultaten.
+_LONG_TO_SHORT = {"WAKE": "W", "N1": "N1", "N2": "N2", "N3": "N3", "REM": "R"}
 
 
 # ─────────────────────────────────────────────
@@ -68,63 +68,23 @@ def series_to_dict(series):
 
 
 def _hypno_to_list(hypno) -> list:
+    """`yasa.Hypnogram` naar een lijst met korte stadiumnamen.
+
+    Via `.hypno`, niet door over het object zelf te lopen. Artefact en niet-gescoord worden waak.
     """
-    Converteer YASA hypnogram naar lijst van strings.
-    Werkt met YASA 0.6 (numpy array) en YASA 0.7+ (Hypnogram object).
+    return [_LONG_TO_SHORT.get(s, "W") for s in hypno.hypno.tolist()]
 
-    YASA 0.7 .hypno.tolist() geeft lange namen: 'WAKE','N1','N2','N3','REM'.
-    We normaliseren naar korte namen: 'W','N1','N2','N3','R'.
 
-    LET OP: NIET itereren over het Hypnogram object zelf (for s in hypno)
-    — dit hangt in YASA 0.7!  Altijd via .hypno attribuut.
+def _get_confidence(hypno) -> dict:
+    """De zekerheid per stadium en per epoch, uit `Hypnogram.proba`.
+
+    De sleutels zijn de YASA-namen (WAKE, REM), zoals in elk al opgeslagen resultaat.
+
+    Vangt niets op: tot 0.40.11 gaf ze bij elke fout stil `{}` terug, en zo verdween de zekerheid
+    op YASA 0.8 zonder dat iets het meldde. De aanroeper logt de fout.
     """
-    _LONG_TO_SHORT = {"WAKE": "W", "REM": "R", "ART": "W", "UNS": "W",
-                      "W": "W", "N1": "N1", "N2": "N2", "N3": "N3", "R": "R"}
-
-    if hypno is None:
-        return []
-
-    # YASA 0.7+: Hypnogram object — gebruik .hypno (pandas Series)
-    if hasattr(hypno, 'hypno'):
-        try:
-            raw_list = hypno.hypno.tolist()
-            return [_LONG_TO_SHORT.get(s, "W") for s in raw_list]
-        except Exception:
-            pass
-
-    # YASA 0.6: numpy array van strings
-    if hasattr(hypno, 'tolist'):
-        raw_list = hypno.tolist()
-        return [_LONG_TO_SHORT.get(s, s) for s in raw_list]
-
-    # Fallback: al een gewone lijst
-    if isinstance(hypno, list):
-        return [_LONG_TO_SHORT.get(s, s) for s in hypno]
-
-    return []
-
-
-def _get_confidence(sls_obj) -> dict:
-    """Haal confidence scores op — compatibel met YASA 0.6 en 0.7."""
-    try:
-        # YASA 0.7: hypno.proba (via predict() return value)
-        hypno_obj = sls_obj._last_hypno if hasattr(sls_obj, '_last_hypno') else None
-        if hypno_obj is not None and hasattr(hypno_obj, 'proba'):
-            proba = hypno_obj.proba
-            return {col: [safe_round(v) for v in proba[col].tolist()]
-                    for col in proba.columns}
-    except Exception:
-        pass
-
-    try:
-        # YASA 0.6: predict_proba() (deprecated in 0.7)
-        confidence = sls_obj.predict_proba()
-        return {col: [safe_round(v) for v in confidence[col].tolist()]
-                for col in confidence.columns}
-    except Exception:
-        pass
-
-    return {}
+    return {kolom: [safe_round(v) for v in hypno.proba[kolom].tolist()]
+            for kolom in hypno.proba.columns}
 
 
 # ─────────────────────────────────────────────
@@ -137,8 +97,6 @@ def run_sleep_staging(raw: mne.io.BaseRaw,
                       emg_ch: str = None) -> dict:
     """
     Automatische slaapfase-indeling via YASA SleepStaging (LightGBM).
-
-    Compatibel met YASA 0.6 en 0.7.
     """
     result = {"success": False, "hypnogram": [], "confidence": {}, "error": None}
     try:
@@ -178,7 +136,11 @@ def run_sleep_staging(raw: mne.io.BaseRaw,
                     len(hypno_list), dict(Counter(hypno_list)))
 
         # Confidence scores
-        confidence = _get_confidence(sls)
+        try:
+            confidence = _get_confidence(hypno)
+        except Exception as e:  # noqa: BLE001 — het hypnogram is er en blijft
+            logger.error("Zekerheid per epoch ontbreekt: %s: %s", type(e).__name__, e)
+            confidence = {}
         if info is not None:
             n_pad = n_total - len(hypno_list)
             hypno_list += ["W"] * n_pad
@@ -200,7 +162,7 @@ def run_sleep_staging(raw: mne.io.BaseRaw,
 # 2. SLEEP STATISTICS
 # ─────────────────────────────────────────────
 
-def run_sleep_statistics(hypno: list, sf_hypno: float = 1/30) -> dict:
+def run_sleep_statistics(hypno: list) -> dict:
     """
     Volledige slaapstatistieken conform AASM-normen.
     """
@@ -208,11 +170,7 @@ def run_sleep_statistics(hypno: list, sf_hypno: float = 1/30) -> dict:
     try:
         hypno_int = _hypno_str_to_int(hypno)
         logger.info("sleep_statistics: %d epochs, uniek=%s", len(hypno_int), np.unique(hypno_int).tolist())
-        # YASA 0.7: parameter heet 'sf_hyp', YASA 0.6: 'sf_hypno'
-        try:
-            stats = yasa.sleep_statistics(hypno_int, sf_hyp=sf_hypno)
-        except TypeError:
-            stats = yasa.sleep_statistics(hypno_int, sf_hypno=sf_hypno)
+        stats = sleep_statistics(hypno_int)
         logger.info("sleep_statistics keys: %s", list(stats.keys()))
         result["stats"] = {k: safe_round(v) for k, v in stats.items()}
 
@@ -246,8 +204,7 @@ def run_spindle_detection(raw: mne.io.BaseRaw, hypno: list,
     try:
         data     = raw.get_data(picks=eeg_channels, units="uV")
         sf       = raw.info["sfreq"]
-        hypno_up = yasa.hypno_upsample_to_data(
-            _hypno_str_to_int(hypno), sf_hypno=1/30, data=data, sf_data=sf)
+        hypno_up = upsample_to_data(_hypno_str_to_int(hypno), sf, data.shape[1])
 
         sp = yasa.spindles_detect(
             data=data, sf=sf, ch_names=eeg_channels,
@@ -293,8 +250,7 @@ def run_sw_detection(raw: mne.io.BaseRaw, hypno: list,
     try:
         data     = raw.get_data(picks=eeg_channels, units="uV")
         sf       = raw.info["sfreq"]
-        hypno_up = yasa.hypno_upsample_to_data(
-            _hypno_str_to_int(hypno), sf_hypno=1/30, data=data, sf_data=sf)
+        hypno_up = upsample_to_data(_hypno_str_to_int(hypno), sf, data.shape[1])
 
         sw = yasa.sw_detect(
             data=data, sf=sf, ch_names=eeg_channels,
@@ -415,11 +371,9 @@ def run_bandpower(raw: mne.io.BaseRaw, hypno: list,
     try:
         data     = raw.get_data(picks=eeg_channels, units="uV")
         sf       = raw.info["sfreq"]
-        hypno_int = _hypno_str_to_int(hypno)
-        hypno_up = yasa.hypno_upsample_to_data(
-            hypno_int, sf_hypno=1/30, data=data, sf_data=sf)
+        hypno_up = upsample_to_data(_hypno_str_to_int(hypno), sf, data.shape[1])
 
-        # YASA 0.7: bands als lijst van (lo, hi, label) tuples
+        # bands als lijst van (lo, hi, label) tuples
         bands_tuples = [(lo, hi, name) for name, (lo, hi) in BANDS.items()]
 
         bp = yasa.bandpower(

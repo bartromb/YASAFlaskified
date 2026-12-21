@@ -797,6 +797,9 @@
               <button class="btn btn-outline-secondary" onclick="loadAutoConclusion()">
                 🔄 {{ t('auto_conclusion') }}
               </button>
+              <button class="btn btn-outline-secondary" onclick="insertParameters()">
+                ➕ {{ t('insert_parameters') }}
+              </button>
             </div>
             <div id="conclusionStatus" class="mt-2"></div>
           </div>
@@ -1010,12 +1013,24 @@ function loadConclusion() {
         var active = data.applicable.indexOf(key) >= 0;
         scHtml += '<div class="list-group-item p-2' + (active ? ' list-group-item-warning' : '') + '">';
         scHtml += '<div class="d-flex justify-content-between align-items-start">';
-        scHtml += '<small>' + data.all_standards[key].substring(0, 80) + '...</small>';
+        scHtml += '<small title="' + escAttr(data.all_standards[key]) + '"><strong>' + escAttr((data.titles || {})[key] || key) + '</strong></small>';
         scHtml += '<button class="btn btn-outline-primary btn-sm ms-1 py-0 px-1" style="font-size:.65rem" onclick="insertConclusion(\'' + key + '\')">+</button>';
         scHtml += '</div></div>';
       }
       sc.innerHTML = scHtml;
     });
+}
+
+function escAttr(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function insertParameters() {
+  if (_conclusionData && _conclusionData.parameter_text) {
+    var ta = document.getElementById('conclusionText');
+    var cur = ta.value.trim();
+    ta.value = cur ? cur + '\n\n' + _conclusionData.parameter_text : _conclusionData.parameter_text;
+  }
 }
 
 function loadAutoConclusion() {
